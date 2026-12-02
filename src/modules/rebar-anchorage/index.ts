@@ -1,3 +1,4 @@
+import { mpaToKgfCm2 } from '../../lib/units'
 import type { CalculationModule, ModuleInput } from '../types'
 
 const numberFormat = new Intl.NumberFormat('ru-RU', {
@@ -17,13 +18,16 @@ const reinforcementTypes = [
 const diameters = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32, 36, 40]
 
 const concreteOptions = [
-  { label: 'В15 · Rbt = 0,75 МПа', value: 0.75 },
-  { label: 'В20 · Rbt = 0,90 МПа', value: 0.9 },
-  { label: 'В25 · Rbt = 1,05 МПа', value: 1.05 },
-  { label: 'В30 · Rbt = 1,15 МПа', value: 1.15 },
-  { label: 'В35 · Rbt = 1,30 МПа', value: 1.3 },
-  { label: 'В40 · Rbt = 1,40 МПа', value: 1.4 },
-]
+  { grade: 'В15', value: 0.75 },
+  { grade: 'В20', value: 0.9 },
+  { grade: 'В25', value: 1.05 },
+  { grade: 'В30', value: 1.15 },
+  { grade: 'В35', value: 1.3 },
+  { grade: 'В40', value: 1.4 },
+].map((option) => ({
+  ...option,
+  label: `${option.grade} · Rbt = ${format(mpaToKgfCm2(option.value))} кгс/см²`,
+}))
 
 export function calculateRebarAnchorage(input: ModuleInput) {
   const reinforcement = reinforcementTypes.find(
@@ -92,8 +96,8 @@ export function calculateRebarAnchorage(input: ModuleInput) {
       {
         label: 'Сопротивление бетона с учётом условий работы',
         symbol: 'Rbt',
-        value: format(rbt),
-        unit: 'МПа',
+        value: format(mpaToKgfCm2(rbt)),
+        unit: 'кгс/см²',
         formula: 'Rbt = Rbt,табл · γb',
       },
       {
@@ -111,8 +115,8 @@ export function calculateRebarAnchorage(input: ModuleInput) {
       {
         label: 'Расчётное сопротивление сцепления с бетоном',
         symbol: 'Rbond',
-        value: format(rbond),
-        unit: 'МПа',
+        value: format(mpaToKgfCm2(rbond)),
+        unit: 'кгс/см²',
         formula: 'Формула (10.2): Rbond = η₁ · η₂ · Rbt',
       },
       {
@@ -160,8 +164,8 @@ export function calculateRebarAnchorage(input: ModuleInput) {
     ],
     notes: [
       'Область применения: прямая анкеровка ненапрягаемой арматуры периодического профиля в тяжёлом бетоне. Крюки, лапки, петли, приварные стержни, специальные анкеры и напрягаемая арматура не рассматриваются.',
-      `Принято: арматура ${reinforcement.label}, Rs = ${format(reinforcement.rs)} МПа; α₁ = ${format(alpha1)} (${alpha1 === 1 ? 'растянутые' : 'сжатые'} стержни); As,cal / As,ef = ${format(areaRatio)}.`,
-      `Табличное Rbt умножено на γb = ${format(gammaB)}. Значение γb должно отражать применимые коэффициенты условий работы бетона по п. 6.1.12.`,
+      `Принято: арматура ${reinforcement.label}, Rs = ${format(mpaToKgfCm2(reinforcement.rs))} кгс/см²; α₁ = ${format(alpha1)} (${alpha1 === 1 ? 'растянутые' : 'сжатые'} стержни); As,cal / As,ef = ${format(areaRatio)}.`,
+      `Табличное Rbt в кгс/см² умножено на γb = ${format(gammaB)}. Значение γb должно отражать применимые коэффициенты условий работы бетона по п. 6.1.12.`,
       'Не учитывались допустимое уменьшение длины за счёт поперечной арматуры, анкерующих устройств и поперечного обжатия бетона, а также дополнительные требования для мелкозернистого бетона группы А и крайних свободных опор. Их необходимо проверить отдельно по конструктивной схеме.',
     ],
   }
@@ -184,7 +188,7 @@ export const rebarAnchorageModule: CalculationModule = {
       type: 'select',
       defaultValue: 400,
       options: reinforcementTypes.map((type) => ({
-        label: `${type.label} · Rs = ${format(type.rs)} МПа · η₁ = ${format(type.eta1)}`,
+        label: `${type.label} · Rs = ${format(mpaToKgfCm2(type.rs))} кгс/см² · η₁ = ${format(type.eta1)}`,
         value: type.id,
       })),
       hint: 'Классы А — горячекатаная или термомеханически обработанная арматура; В и Вр — холоднодеформированная арматура периодического профиля.',
@@ -197,7 +201,7 @@ export const rebarAnchorageModule: CalculationModule = {
       type: 'select',
       defaultValue: 1.05,
       options: concreteOptions,
-      hint: 'Расчётное сопротивление осевому растяжению по таблице 6.8 до учёта γb.',
+      hint: 'Расчётное сопротивление осевому растяжению по таблице 6.8, пересчитанное в кгс/см², до учёта γb.',
     },
     {
       id: 'diameter',

@@ -25,7 +25,13 @@ describe('расчёт прямой анкеровки ненапрягаемо�
 
     expect(numericValue(result, 'As')).toBeCloseTo(201.06, 2)
     expect(numericValue(result, 'us')).toBeCloseTo(50.27, 2)
-    expect(numericValue(result, 'Rbond')).toBeCloseTo(2.63, 2)
+    expect(numericValue(result, 'Rbond')).toBeCloseTo(26.77, 2)
+    expect(result.items.find((item) => item.symbol === 'Rbt')?.unit).toBe(
+      'кгс/см²',
+    )
+    expect(result.items.find((item) => item.symbol === 'Rbond')?.unit).toBe(
+      'кгс/см²',
+    )
     expect(numericValue(result, 'l₀,an')).toBeCloseTo(533.33, 2)
     expect(numericValue(result, 'lan,расч')).toBeCloseTo(533.33, 2)
     expect(numericValue(result, 'lan')).toBeCloseTo(533.33, 2)
@@ -42,7 +48,7 @@ describe('расчёт прямой анкеровки ненапрягаемо�
       areaRatio: 0.8,
     })
 
-    expect(numericValue(result, 'Rbond')).toBeCloseTo(2.25, 2)
+    expect(numericValue(result, 'Rbond')).toBeCloseTo(22.94, 2)
     expect(numericValue(result, 'l₀,an')).toBeCloseTo(966.67, 2)
     expect(numericValue(result, 'lan,расч')).toBeCloseTo(580, 2)
     expect(numericValue(result, 'lan')).toBeCloseTo(580, 2)
@@ -74,8 +80,8 @@ describe('расчёт прямой анкеровки ненапрягаемо�
     })
 
     expect(numericValue(result, 'η₂')).toBe(0.9)
-    expect(numericValue(result, 'Rbt')).toBeCloseTo(1.26, 2)
-    expect(numericValue(result, 'Rbond')).toBeCloseTo(2.84, 2)
+    expect(numericValue(result, 'Rbt')).toBeCloseTo(12.85, 2)
+    expect(numericValue(result, 'Rbond')).toBeCloseTo(28.91, 2)
     expect(numericValue(result, 'l₀,an')).toBeCloseTo(1834.22, 2)
     expect(numericValue(result, 'lan')).toBeCloseTo(1834.22, 2)
   })
@@ -90,7 +96,7 @@ describe('расчёт прямой анкеровки ненапрягаемо�
 
     expect(numericValue(result, 'η₁')).toBe(2)
     expect(numericValue(result, 'η₂')).toBe(1)
-    expect(numericValue(result, 'Rbond')).toBeCloseTo(1.5, 2)
+    expect(numericValue(result, 'Rbond')).toBeCloseTo(15.3, 2)
     expect(numericValue(result, 'l₀,an')).toBeCloseTo(2213.33, 2)
   })
 })

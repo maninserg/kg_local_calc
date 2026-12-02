@@ -1,3 +1,11 @@
+import {
+  knmToTfm,
+  knToTf,
+  mpaToKgfCm2,
+  nPerMmToKgfPerMm,
+  tfmToKnm,
+  tfToKn,
+} from '../../lib/units'
 import type {
   CalculationModule,
   CalculationResult,
@@ -16,20 +24,26 @@ const format = (value: number) => numberFormat.format(value)
 const formatRatio = (value: number) => ratioFormat.format(value)
 
 const concreteOptions = [
-  { label: 'В15 · Rbt = 0,75 МПа', value: 0.75 },
-  { label: 'В20 · Rbt = 0,90 МПа', value: 0.9 },
-  { label: 'В25 · Rbt = 1,05 МПа', value: 1.05 },
-  { label: 'В30 · Rbt = 1,15 МПа', value: 1.15 },
-  { label: 'В35 · Rbt = 1,30 МПа', value: 1.3 },
-  { label: 'В40 · Rbt = 1,40 МПа', value: 1.4 },
-]
+  { grade: 'В15', value: 0.75 },
+  { grade: 'В20', value: 0.9 },
+  { grade: 'В25', value: 1.05 },
+  { grade: 'В30', value: 1.15 },
+  { grade: 'В35', value: 1.3 },
+  { grade: 'В40', value: 1.4 },
+].map((option) => ({
+  ...option,
+  label: `${option.grade} · Rbt = ${format(mpaToKgfCm2(option.value))} кгс/см²`,
+}))
 
 const transverseReinforcementOptions = [
-  { label: 'А240 · Rsw = 170 МПа', value: 170 },
-  { label: 'А400 · Rsw = 280 МПа', value: 280 },
-  { label: 'А500 · Rsw = 300 МПа', value: 300 },
-  { label: 'В500 · Rsw = 300 МПа', value: 300 },
-]
+  { grade: 'А240', value: 170 },
+  { grade: 'А400', value: 280 },
+  { grade: 'А500', value: 300 },
+  { grade: 'В500', value: 300 },
+].map((option) => ({
+  ...option,
+  label: `${option.grade} · Rsw = ${format(mpaToKgfCm2(option.value))} кгс/см²`,
+}))
 
 const EPSILON = 1e-9
 
@@ -39,9 +53,9 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   const h0 = 0.5 * (h0x + h0y)
   const columnX = input.columnX
   const columnY = input.columnY
-  const force = input.force
-  const momentX = input.momentX
-  const momentY = input.momentY
+  const force = tfToKn(input.force)
+  const momentX = tfmToKnm(input.momentX)
+  const momentY = tfmToKnm(input.momentY)
   const rbt = input.concrete * input.gammaB
   const withTransverse = input.transverseReinforcement === 1
 
@@ -207,15 +221,15 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     {
       label: 'Сопротивление бетона с учётом условий работы',
       symbol: 'Rbt',
-      value: format(rbt),
-      unit: 'МПа',
+      value: format(mpaToKgfCm2(rbt)),
+      unit: 'кгс/см²',
       formula: 'Rbt = Rbt,табл · γb',
     },
     {
       label: 'Предельная сила, воспринимаемая бетоном',
       symbol: 'Fb,ult',
-      value: format(concreteForce),
-      unit: 'кН',
+      value: format(knToTf(concreteForce)),
+      unit: 'тс',
       formula: 'Формула (8.88): Fb,ult = Rbt · Ab',
     },
     {
@@ -235,15 +249,15 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     {
       label: 'Предельный момент, воспринимаемый бетоном, X',
       symbol: 'Mb,x,ult',
-      value: format(concreteMomentX),
-      unit: 'кН·м',
+      value: format(knmToTfm(concreteMomentX)),
+      unit: 'тс·м',
       formula: 'Формула (8.94): Mb,x,ult = Rbt · Wb,x · h0',
     },
     {
       label: 'Предельный момент, воспринимаемый бетоном, Y',
       symbol: 'Mb,y,ult',
-      value: format(concreteMomentY),
-      unit: 'кН·м',
+      value: format(knmToTfm(concreteMomentY)),
+      unit: 'тс·м',
       formula: 'Формула (8.94): Mb,y,ult = Rbt · Wb,y · h0',
     },
   ]
@@ -253,36 +267,36 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       {
         label: 'Усилие в поперечной арматуре на единицу контура',
         symbol: 'qsw',
-        value: format(qsw),
-        unit: 'Н/мм',
+        value: format(nPerMmToKgfPerMm(qsw)),
+        unit: 'кгс/мм',
         formula: 'Формула (8.92): qsw = Rsw · Asw / sw',
       },
       {
         label: 'Предельная сила поперечной арматуры до ограничений',
         symbol: 'Fsw,ult,расч',
-        value: format(rawReinforcementForce),
-        unit: 'кН',
+        value: format(knToTf(rawReinforcementForce)),
+        unit: 'тс',
         formula: 'Формула (8.91): Fsw,ult = 0,8 · qsw · u',
       },
       {
         label: 'Учитываемая предельная сила поперечной арматуры',
         symbol: 'Fsw,ult',
-        value: format(reinforcementForce),
-        unit: 'кН',
+        value: format(knToTf(reinforcementForce)),
+        unit: 'тс',
         formula: 'Учитывается при Fsw,ult ≥ 0,25Fb,ult; Fb,ult + Fsw,ult ≤ 2Fb,ult',
       },
       {
         label: 'Предельный момент поперечной арматуры, X',
         symbol: 'Msw,x,ult',
-        value: format(reinforcementMomentX),
-        unit: 'кН·м',
+        value: format(knmToTfm(reinforcementMomentX)),
+        unit: 'тс·м',
         formula: 'Формула (8.97): Msw,x,ult = 0,8 · qsw · Wb,x; сумма ≤ 2Mb,x,ult',
       },
       {
         label: 'Предельный момент поперечной арматуры, Y',
         symbol: 'Msw,y,ult',
-        value: format(reinforcementMomentY),
-        unit: 'кН·м',
+        value: format(knmToTfm(reinforcementMomentY)),
+        unit: 'тс·м',
         formula: 'Формула (8.97): Msw,y,ult = 0,8 · qsw · Wb,y; сумма ≤ 2Mb,y,ult',
       },
       {
@@ -295,8 +309,8 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       {
         label: 'Несущая способность внешнего контура по бетону',
         symbol: 'Fb,ult,out',
-        value: format(outerConcreteForce),
-        unit: 'кН',
+        value: format(knToTf(outerConcreteForce)),
+        unit: 'тс',
         formula: 'Fb,ult,out = Rbt · uout · h0; контур на 0,5h0 за границей армирования',
       },
       {
@@ -326,22 +340,22 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     {
       label: 'Предельная сила с учётом поперечной арматуры',
       symbol: 'Fult',
-      value: format(ultimateForce),
-      unit: 'кН',
+      value: format(knToTf(ultimateForce)),
+      unit: 'тс',
       formula: 'Fult = Fb,ult + Fsw,ult',
     },
     {
       label: 'Предельный момент с учётом поперечной арматуры, X',
       symbol: 'Mx,ult',
-      value: format(ultimateMomentX),
-      unit: 'кН·м',
+      value: format(knmToTfm(ultimateMomentX)),
+      unit: 'тс·м',
       formula: 'Mx,ult = Mb,x,ult + Msw,x,ult',
     },
     {
       label: 'Предельный момент с учётом поперечной арматуры, Y',
       symbol: 'My,ult',
-      value: format(ultimateMomentY),
-      unit: 'кН·м',
+      value: format(knmToTfm(ultimateMomentY)),
+      unit: 'тс·м',
       formula: 'My,ult = Mb,y,ult + Msw,y,ult',
     },
   )
@@ -349,7 +363,7 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   const notes = [
     'Область применения: плоская плита с внутренней прямоугольной грузовой площадкой a × b. Расчётный контур замкнутый, расположен на расстоянии 0,5h0 от грани грузовой площадки. Краевые и угловые площадки, отверстия ближе 6h, круглые колонны и крестообразное расположение поперечной арматуры модуль не рассчитывает.',
     'Вводимые F, Mx и My должны быть уже определены по п. 8.1.46: F — за вычетом встречных сил в пределах основания пирамиды продавливания; моменты — с учётом половины Mloc и дополнительного момента от внецентренного приложения силы. Моменты вводятся по абсолютной величине в плоскостях XZ и YZ.',
-    `Rbt = ${format(rbt)} МПа получено умножением табличного сопротивления на γb = ${format(input.gammaB)} по п. 6.1.12.`,
+    `Rbt = ${format(mpaToKgfCm2(rbt))} кгс/см² получено умножением табличного сопротивления на γb = ${format(input.gammaB)} по п. 6.1.12.`,
   ]
 
   if (!withTransverse) {
@@ -359,7 +373,7 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   } else {
     if (!reinforcementIsEffective) {
       notes.push(
-        `Fsw,ult,расч = ${format(rawReinforcementForce)} кН < 0,25Fb,ult = ${format(0.25 * concreteForce)} кН, поэтому поперечная арматура в основном расчётном контуре не учитывается. Проверка внешнего контура сохранена.`,
+        `Fsw,ult,расч = ${format(knToTf(rawReinforcementForce))} тс < 0,25Fb,ult = ${format(knToTf(0.25 * concreteForce))} тс, поэтому поперечная арматура в основном расчётном контуре не учитывается. Проверка внешнего контура сохранена.`,
       )
     }
     if (
@@ -409,7 +423,7 @@ export const slabPunchingModule: CalculationModule = {
       type: 'select',
       defaultValue: 1.05,
       options: concreteOptions,
-      hint: 'Расчётное сопротивление осевому растяжению по таблице 6.8 до учёта коэффициентов условий работы.',
+      hint: 'Расчётное сопротивление осевому растяжению по таблице 6.8, пересчитанное в кгс/см², до учёта коэффициентов условий работы.',
     },
     {
       id: 'gammaB',
@@ -470,34 +484,34 @@ export const slabPunchingModule: CalculationModule = {
       id: 'force',
       label: 'Расчётная сосредоточенная сила',
       symbol: 'F',
-      unit: 'кН',
-      defaultValue: 400,
+      unit: 'тс',
+      defaultValue: 40,
       min: 0.001,
-      max: 100000,
-      step: 10,
-      hint: 'Положительная величина с учётом вычета встречных сил в пределах основания пирамиды продавливания.',
+      max: 10000,
+      step: 1,
+      hint: 'Положительная величина в тс с учётом вычета встречных сил в пределах основания пирамиды продавливания.',
     },
     {
       id: 'momentX',
       label: 'Момент в плоскости XZ',
       symbol: 'Mx',
-      unit: 'кН·м',
+      unit: 'тс·м',
       defaultValue: 0,
       min: 0,
-      max: 100000,
-      step: 5,
-      hint: 'Абсолютное значение момента, учитываемого при продавливании по п. 8.1.46.',
+      max: 10000,
+      step: 0.1,
+      hint: 'Абсолютное значение момента в тс·м, учитываемого при продавливании по п. 8.1.46.',
     },
     {
       id: 'momentY',
       label: 'Момент в плоскости YZ',
       symbol: 'My',
-      unit: 'кН·м',
+      unit: 'тс·м',
       defaultValue: 0,
       min: 0,
-      max: 100000,
-      step: 5,
-      hint: 'Абсолютное значение момента, учитываемого при продавливании по п. 8.1.46.',
+      max: 10000,
+      step: 0.1,
+      hint: 'Абсолютное значение момента в тс·м, учитываемого при продавливании по п. 8.1.46.',
     },
     {
       id: 'transverseReinforcement',
@@ -521,7 +535,7 @@ export const slabPunchingModule: CalculationModule = {
       defaultValue: 280,
       options: transverseReinforcementOptions,
       visibleIf: transverseVisibility,
-      hint: 'Расчётное сопротивление по таблице 6.15; для всех классов Rsw не более 300 МПа.',
+      hint: `Расчётное сопротивление по таблице 6.15; для всех классов Rsw не более ${format(mpaToKgfCm2(300))} кгс/см².`,
     },
     {
       id: 'asw',
