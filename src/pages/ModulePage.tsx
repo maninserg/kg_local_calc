@@ -28,6 +28,11 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
   const [completed, setCompleted] = useState<CompletedCalculation | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
+  const visibleFields = module.fields.filter(
+    (field) =>
+      !field.visibleIf ||
+      Number(values[field.visibleIf.fieldId]) === field.visibleIf.value,
+  )
 
   const handleChange = (fieldId: string, value: string) => {
     setValues((current) => ({ ...current, [fieldId]: value }))
@@ -45,7 +50,7 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     const nextErrors: Record<string, string> = {}
     const parsed: ModuleInput = {}
 
-    for (const field of module.fields) {
+    for (const field of visibleFields) {
       const raw = values[field.id]?.trim() ?? ''
       const value = Number(raw.replace(',', '.'))
 
@@ -142,7 +147,7 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
 
           <form onSubmit={handleSubmit} noValidate>
             <div className="fields-list">
-              {module.fields.map((field) => {
+              {visibleFields.map((field) => {
                 const errorId = `${field.id}-error`
                 const hintId = `${field.id}-hint`
                 return (

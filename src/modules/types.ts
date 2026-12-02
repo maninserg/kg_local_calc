@@ -15,6 +15,10 @@ export type ModuleField = {
   max?: number
   step?: number
   hint?: string
+  visibleIf?: {
+    fieldId: string
+    value: number
+  }
 }
 
 export type ResultItem = {

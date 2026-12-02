@@ -114,7 +114,11 @@ export async function downloadCalculationPdf(
   y += 9
 
   writeLine('Исходные данные', { size: 12, bold: true, gap: 7 })
-  for (const field of module.fields) {
+  const visibleFields = module.fields.filter(
+    (field) =>
+      !field.visibleIf || input[field.visibleIf.fieldId] === field.visibleIf.value,
+  )
+  for (const field of visibleFields) {
     pdf.setFont('DejaVuSans', 'normal')
     pdf.setFontSize(10)
     const labelLines = pdf.splitTextToSize(field.label, 72) as string[]
