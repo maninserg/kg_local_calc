@@ -1,9 +1,16 @@
+export type ModuleFieldOption = {
+  label: string
+  value: number
+}
+
 export type ModuleField = {
   id: string
   label: string
   symbol?: string
   unit: string
   defaultValue: number
+  type?: 'number' | 'select'
+  options?: ModuleFieldOption[]
   min?: number
   max?: number
   step?: number

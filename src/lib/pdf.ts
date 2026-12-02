@@ -50,6 +50,25 @@ const registerFonts = async (pdf: JsPDF) => {
 
 const fileDate = () => new Date().toISOString().slice(0, 10)
 
+const inputNumberFormat = new Intl.NumberFormat('ru-RU', {
+  maximumFractionDigits: 6,
+})
+
+const getInputDisplayValue = (
+  module: CalculationModule,
+  fieldId: string,
+  value: number,
+) => {
+  const field = module.fields.find((candidate) => candidate.id === fieldId)
+  const option = field?.options?.find((candidate) => candidate.value === value)
+  if (option) return option.label
+
+  const formatted = inputNumberFormat.format(value)
+  return field?.unit && field.unit !== '—'
+    ? `${formatted} ${field.unit}`
+    : formatted
+}
+
 export async function downloadCalculationPdf(
   module: CalculationModule,
   input: ModuleInput,
@@ -88,6 +107,7 @@ export async function downloadCalculationPdf(
   y += 5
   writeLine(module.title, { size: 20, bold: true, gap: 8 })
   writeLine(`${module.code} · ${module.category}`, { size: 10, gap: 6 })
+  writeLine(module.basis, { size: 9, gap: 5 })
   y += 3
   pdf.setDrawColor(112, 112, 112)
   pdf.line(margin, y, margin + width, y)
@@ -95,18 +115,21 @@ export async function downloadCalculationPdf(
 
   writeLine('Исходные данные', { size: 12, bold: true, gap: 7 })
   for (const field of module.fields) {
-    ensureSpace(8)
     pdf.setFont('DejaVuSans', 'normal')
     pdf.setFontSize(10)
-    pdf.text(field.label, margin, y)
+    const labelLines = pdf.splitTextToSize(field.label, 72) as string[]
     pdf.setFont('DejaVuSans', 'bold')
-    pdf.text(
-      `${input[field.id]} ${field.unit}`,
-      margin + width,
-      y,
-      { align: 'right' },
-    )
-    y += 8
+    const valueLines = pdf.splitTextToSize(
+      getInputDisplayValue(module, field.id, input[field.id]),
+      88,
+    ) as string[]
+    const rowHeight = Math.max(labelLines.length, valueLines.length) * 5 + 3
+    ensureSpace(rowHeight)
+    pdf.setFont('DejaVuSans', 'normal')
+    pdf.text(labelLines, margin, y)
+    pdf.setFont('DejaVuSans', 'bold')
+    pdf.text(valueLines, margin + width, y, { align: 'right' })
+    y += rowHeight
   }
 
   y += 5
@@ -117,11 +140,18 @@ export async function downloadCalculationPdf(
   y += 3
 
   for (const item of result.items) {
-    ensureSpace(17)
     pdf.setFont('DejaVuSans', 'normal')
     pdf.setFontSize(10)
-    pdf.text(item.label, margin, y)
-    y += 6
+    const labelLines = pdf.splitTextToSize(item.label, width) as string[]
+    pdf.setFontSize(9)
+    const formulaLines = item.formula
+      ? (pdf.splitTextToSize(item.formula, width) as string[])
+      : []
+    ensureSpace(labelLines.length * 6 + formulaLines.length * 5 + 15)
+
+    pdf.setFontSize(10)
+    pdf.text(labelLines, margin, y)
+    y += labelLines.length * 6
     pdf.setFont('DejaVuSans', 'bold')
     pdf.setFontSize(12)
     pdf.text(
@@ -129,12 +159,14 @@ export async function downloadCalculationPdf(
       margin,
       y,
     )
-    if (item.formula) {
+    y += 7
+    if (formulaLines.length) {
       pdf.setFont('DejaVuSans', 'normal')
       pdf.setFontSize(9)
-      pdf.text(item.formula, margin + width, y, { align: 'right' })
+      pdf.text(formulaLines, margin, y)
+      y += formulaLines.length * 5
     }
-    y += 9
+    y += 5
   }
 
   if (result.notes?.length) {

@@ -53,6 +53,13 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
         nextErrors[field.id] = 'Введите числовое значение.'
         continue
       }
+      if (
+        field.type === 'select' &&
+        !field.options?.some((option) => option.value === value)
+      ) {
+        nextErrors[field.id] = 'Выберите значение из списка.'
+        continue
+      }
       if (field.min !== undefined && value < field.min) {
         nextErrors[field.id] = `Значение должно быть не меньше ${field.min}.`
         continue
@@ -147,19 +154,40 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
                       </label>
                       <span className="field__unit">{field.unit}</span>
                     </div>
-                    <div className={`input-control ${errors[field.id] ? 'input-control--error' : ''}`}>
-                      <input
-                        id={`field-${field.id}`}
-                        name={field.id}
-                        type="text"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={values[field.id]}
-                        onChange={(event) => handleChange(field.id, event.target.value)}
-                        aria-invalid={Boolean(errors[field.id])}
-                        aria-describedby={`${hintId}${errors[field.id] ? ` ${errorId}` : ''}`}
-                      />
-                      <span aria-hidden="true">{field.unit}</span>
+                    <div
+                      className={`input-control ${field.type === 'select' ? 'input-control--select' : ''} ${errors[field.id] ? 'input-control--error' : ''}`}
+                    >
+                      {field.type === 'select' ? (
+                        <select
+                          id={`field-${field.id}`}
+                          name={field.id}
+                          value={values[field.id]}
+                          onChange={(event) => handleChange(field.id, event.target.value)}
+                          aria-invalid={Boolean(errors[field.id])}
+                          aria-describedby={`${field.hint ? hintId : ''}${errors[field.id] ? ` ${errorId}` : ''}`}
+                        >
+                          {field.options?.map((option) => (
+                            <option key={option.value} value={option.value}>
+                              {option.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <>
+                          <input
+                            id={`field-${field.id}`}
+                            name={field.id}
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            value={values[field.id]}
+                            onChange={(event) => handleChange(field.id, event.target.value)}
+                            aria-invalid={Boolean(errors[field.id])}
+                            aria-describedby={`${field.hint ? hintId : ''}${errors[field.id] ? ` ${errorId}` : ''}`}
+                          />
+                          <span aria-hidden="true">{field.unit}</span>
+                        </>
+                      )}
                     </div>
                     {field.hint && (
                       <p className="field__hint" id={hintId}>
