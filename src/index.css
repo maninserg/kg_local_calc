@@ -601,6 +601,46 @@ a {
   outline: none;
 }
 
+.input-control--select {
+  position: relative;
+}
+
+.input-control--select::after {
+  position: absolute;
+  top: 50%;
+  right: 20px;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  content: '';
+  pointer-events: none;
+  transform: translateY(-70%) rotate(45deg);
+}
+
+.input-control select {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0 48px 0 16px;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-weight: 500;
+  outline: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.input-control select option {
+  background: var(--surface-page);
+  color: var(--text-primary);
+}
+
 .input-control > span {
   flex: 0 0 auto;
   border-left: 1px solid var(--line-soft);
