@@ -103,7 +103,7 @@ export async function downloadCalculationPdf(
   }
 
   pdf.setTextColor(0, 0, 0)
-  writeLine('KG / LOCAL CALC', { size: 9, bold: true, gap: 5 })
+  writeLine('ЖЕЛЕЗОБЕТОН / ЛОКАЛЬНЫЕ РАСЧЁТЫ', { size: 9, bold: true, gap: 5 })
   y += 5
   writeLine(module.title, { size: 20, bold: true, gap: 8 })
   writeLine(`${module.code} · ${module.category}`, { size: 10, gap: 6 })

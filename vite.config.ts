@@ -12,8 +12,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'КГ — локальные расчёты железобетонных элементов',
-        short_name: 'КГ · Расчёты',
+        name: 'Железобетон — локальные расчёты железобетонных элементов',
+        short_name: 'Железобетон',
         description: 'Модульные локальные расчёты по СП 63.13330.2018',
         lang: 'ru',
         start_url: './',
