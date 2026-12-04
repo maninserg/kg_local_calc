@@ -29,11 +29,35 @@ export type ResultItem = {
   formula?: string
 }
 
+export type PunchingPlanDiagram = {
+  kind: 'punching-plan'
+  h0: number
+  csw?: number
+} & (
+  | {
+      shape: 'rectangle'
+      columnX: number
+      columnY: number
+    }
+  | {
+      shape: 'circle'
+      diameter: number
+    }
+  | {
+      shape: 'wall-end'
+      columnX: number
+      columnY: number
+    }
+)
+
+export type ResultDiagram = PunchingPlanDiagram
+
 export type CalculationResult = {
   title: string
   summary: string
   items: ResultItem[]
   notes?: string[]
+  diagram?: ResultDiagram
 }
 
 export type ModuleInput = Record<string, number>

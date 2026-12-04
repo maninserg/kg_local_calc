@@ -6,6 +6,7 @@ import type {
   CalculationResult,
   ModuleInput,
 } from '../modules/types'
+import { drawPunchingPlanPdf } from './punching-plan-pdf'
 
 type FontFiles = { regular: string; bold: string }
 
@@ -142,6 +143,13 @@ export async function downloadCalculationPdf(
   writeLine('Результаты расчёта', { size: 12, bold: true, gap: 7 })
   writeLine(result.summary, { size: 10, gap: 6 })
   y += 3
+
+  if (result.diagram?.kind === 'punching-plan') {
+    ensureSpace(120)
+    writeLine('Схема в плане', { size: 12, bold: true, gap: 7 })
+    y = drawPunchingPlanPdf(pdf, result.diagram, margin, y, width)
+    y += 6
+  }
 
   for (const item of result.items) {
     pdf.setFont('DejaVuSans', 'normal')

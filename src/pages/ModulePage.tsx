@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Download, FileText, RotateCcw } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { PunchingPlan } from '../components/PunchingPlan'
 import { downloadCalculationPdf } from '../lib/pdf'
 import { getModuleById } from '../modules/registry'
 import type {
@@ -271,6 +272,10 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
                 <h3>{completed.result.title}</h3>
                 <p>{completed.result.summary}</p>
               </div>
+
+              {completed.result.diagram?.kind === 'punching-plan' && (
+                <PunchingPlan diagram={completed.result.diagram} />
+              )}
 
               <dl className="result-list">
                 {completed.result.items.map((item) => (
