@@ -33,14 +33,24 @@ const dimensionsLabel = (
 export function getPunchingPlanGeometry(
   diagram: PunchingPlanDiagram,
 ): PunchingPlanGeometry {
-  const columnWidth = diagram.shape === 'circle' ? diagram.diameter : diagram.columnX
-  const columnHeight = diagram.shape === 'circle' ? diagram.diameter : diagram.columnY
+  const columnWidth = diagram.shape === 'circle'
+    ? diagram.diameter
+    : diagram.shape === 'wall-end'
+      ? diagram.wallThickness
+      : diagram.columnX
+  const columnHeight = diagram.shape === 'circle'
+    ? diagram.diameter
+    : diagram.shape === 'wall-end'
+      ? diagram.wallThickness
+      : diagram.columnY
   const zoneOffset = 2 * (diagram.csw ?? 0)
 
   const column = {
     width: columnWidth,
     height: columnHeight,
-    label: dimensionsLabel(diagram.shape, columnWidth, columnHeight),
+    label: diagram.shape === 'wall-end'
+      ? `a = ${dimensionFormat.format(columnHeight)} мм`
+      : dimensionsLabel(diagram.shape, columnWidth, columnHeight),
   }
   const main = {
     width: columnWidth + diagram.h0,
@@ -71,7 +81,7 @@ export function getPunchingPlanGeometry(
     : undefined
 
   const centroidX = diagram.shape === 'wall-end'
-    ? (main.width * main.height) / (2 * (2 * main.width + main.height))
+    ? main.width / 6
     : 0
 
   return {

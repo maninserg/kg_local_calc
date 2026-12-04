@@ -45,8 +45,7 @@ export type PunchingPlanDiagram = {
     }
   | {
       shape: 'wall-end'
-      columnX: number
-      columnY: number
+      wallThickness: number
     }
 )
 

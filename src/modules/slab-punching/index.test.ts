@@ -11,7 +11,6 @@ const baseInput = {
   columnX: 400,
   columnY: 400,
   columnDiameter: 400,
-  wallLength: 800,
   wallThickness: 250,
   force: 40,
   momentX: 0,
@@ -239,10 +238,7 @@ describe('расчёт внутренней круглой площадки на
       fieldId: 'columnShape',
       value: 1,
     })
-    expect(fields.find((field) => field.id === 'wallLength')?.visibleIf).toEqual({
-      fieldId: 'columnShape',
-      value: 2,
-    })
+    expect(fields.find((field) => field.id === 'wallLength')).toBeUndefined()
     expect(fields.find((field) => field.id === 'wallThickness')?.visibleIf).toEqual({
       fieldId: 'columnShape',
       value: 2,
@@ -255,42 +251,59 @@ describe('расчёт торца пилона-стены на продавли�
   const wallEndInput = {
     ...baseInput,
     columnShape: 2,
-    wallLength: 800,
     wallThickness: 250,
   }
 
-  it('рассчитывает открытый контур, центр тяжести и моменты сопротивления', () => {
+  it('рассчитывает контур по толщине стены без учёта её длины', () => {
     const result = calculateSlabPunching(wallEndInput)
 
-    expect(numericValue(result, 'Lx')).toBe(975)
+    // По рис. 4.9 (A5): Lx = Ly = L = a + h0 = 425 мм,
+    // u = 3L, xc = L / 6, Wb,x = L² / 2, Wb,y = 7L² / 6.
+    expect(numericValue(result, 'Lx')).toBe(425)
     expect(numericValue(result, 'Ly')).toBe(425)
-    expect(numericValue(result, 'u')).toBe(2375)
-    expect(numericValue(result, 'Ab')).toBe(415625)
-    expect(numericValue(result, 'Fb,ult')).toBeCloseTo(44.5, 2)
-    expect(numericValue(result, 'xc')).toBeCloseTo(87.24, 2)
-    expect(numericValue(result, 'ΔMx')).toBeCloseTo(3.49, 2)
-    expect(numericValue(result, 'Wb,x')).toBeCloseTo(413069.2, 2)
-    expect(numericValue(result, 'Wb,y')).toBeCloseTo(444479.17, 2)
-    expect(numericValue(result, 'Mb,x,ult')).toBeCloseTo(7.74, 2)
-    expect(numericValue(result, 'Mb,y,ult')).toBeCloseTo(8.33, 2)
+    expect(numericValue(result, 'u')).toBe(1275)
+    expect(numericValue(result, 'Ab')).toBe(223125)
+    expect(numericValue(result, 'Fb,ult')).toBeCloseTo(23.89, 2)
+    expect(numericValue(result, 'xc')).toBeCloseTo(70.83, 2)
+    expect(numericValue(result, 'ΔMx')).toBeCloseTo(2.83, 2)
+    expect(numericValue(result, 'Wb,x')).toBeCloseTo(90312.5, 2)
+    expect(numericValue(result, 'Wb,y')).toBeCloseTo(210729.17, 2)
+    expect(numericValue(result, 'Mb,x,ult')).toBeCloseTo(1.69, 2)
+    expect(numericValue(result, 'Mb,y,ult')).toBeCloseTo(3.95, 2)
     expect(numericValue(result, 'ηM')).toBe(0)
     expect(result.items.find((item) => item.symbol === 'u')?.formula).toContain(
-      '2Lx + Ly',
+      '3(a + h0)',
     )
-    expect(result.notes?.join(' ')).toContain('автоматически не прибавлен')
+    expect(result.items.find((item) => item.symbol === 'Ly')?.formula).toContain(
+      'a + h0',
+    )
+    expect(result.notes?.join(' ')).toContain('длина стены в расчёт контура не входит')
     expect(result.diagram).toEqual({
       kind: 'punching-plan',
       shape: 'wall-end',
-      columnX: 800,
-      columnY: 250,
+      wallThickness: 250,
       h0: 175,
       csw: undefined,
     })
 
     const geometry = getPunchingPlanGeometry(result.diagram!)
-    expect(geometry.main).toMatchObject({ width: 975, height: 425 })
-    expect(geometry.centroidX).toBeCloseTo(87.2368421053, 8)
+    expect(geometry.column).toMatchObject({ width: 250, height: 250 })
+    expect(geometry.main).toMatchObject({ width: 425, height: 425 })
+    expect(geometry.centroidX).toBeCloseTo(70.8333333333, 8)
     expect(geometry.outer).toBeUndefined()
+  })
+
+  it('не использует прежний параметр длины стены', () => {
+    const shortWall = calculateSlabPunching({
+      ...wallEndInput,
+      wallLength: 800,
+    })
+    const longWall = calculateSlabPunching({
+      ...wallEndInput,
+      wallLength: 5000,
+    })
+
+    expect(longWall).toEqual(shortWall)
   })
 
   it('сохраняет ограничения арматуры и рассчитывает внешний открытый контур', () => {
@@ -299,28 +312,27 @@ describe('расчёт торца пилона-стены на продавли�
       transverseReinforcement: 1,
     })
 
-    expect(numericValue(result, 'Fsw,ult')).toBeCloseTo(44.5, 2)
-    expect(numericValue(result, 'Fult')).toBeCloseTo(89, 2)
-    expect(numericValue(result, 'uout')).toBe(4175)
-    expect(numericValue(result, 'Fb,ult,out')).toBeCloseTo(78.23, 2)
-    expect(numericValue(result, 'ηΣ')).toBeCloseTo(0.449, 3)
-    expect(numericValue(result, 'ηout')).toBeCloseTo(0.511, 3)
+    expect(numericValue(result, 'Fsw,ult')).toBeCloseTo(23.89, 2)
+    expect(numericValue(result, 'Fult')).toBeCloseTo(47.78, 2)
+    expect(numericValue(result, 'uout')).toBe(3075)
+    expect(numericValue(result, 'Fb,ult,out')).toBeCloseTo(57.62, 2)
+    expect(numericValue(result, 'ηΣ')).toBeCloseTo(0.837, 3)
+    expect(numericValue(result, 'ηout')).toBeCloseTo(0.694, 3)
     expect(result.items.find((item) => item.symbol === 'uout')?.formula).toContain(
-      '2(a + 2csw + h0) + (b + 2csw + h0)',
+      '3(a + 2csw + h0)',
     )
     expect(result.diagram).toMatchObject({
       kind: 'punching-plan',
       shape: 'wall-end',
-      columnX: 800,
-      columnY: 250,
+      wallThickness: 250,
       h0: 175,
       csw: 300,
     })
 
     const geometry = getPunchingPlanGeometry(result.diagram!)
-    expect(geometry.zone).toMatchObject({ width: 1400, height: 850 })
-    expect(geometry.outer).toMatchObject({ width: 1575, height: 1025 })
-    expect(geometry.maxWidth).toBe(1575)
+    expect(geometry.zone).toMatchObject({ width: 850, height: 850 })
+    expect(geometry.outer).toMatchObject({ width: 1025, height: 1025 })
+    expect(geometry.maxWidth).toBe(1025)
     expect(geometry.maxHeight).toBe(1025)
   })
 })
