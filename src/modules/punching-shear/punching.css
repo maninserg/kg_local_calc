@@ -1,0 +1,253 @@
+.punching-workspace {
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --primary: 15 78% 44%;
+  --primary-foreground: 0 0% 100%;
+  --muted: 0 0% 95%;
+  --muted-foreground: 0 0% 38%;
+  --success: #267451;
+  --success-soft: #e8f2eb;
+  --danger: #b63b36;
+  --danger-soft: #faecea;
+  --warning: #986014;
+  --warning-soft: #faf1dc;
+  --primary-soft: #f7e7df;
+  --contour-fill: hsl(15 45% 96% / 0.45);
+  --diagram-grid: #e7e3da;
+  --diagram-grid-strong: #c9c2b5;
+  --diagram-axis: #a9a296;
+}
+
+.punching-workspace select {
+  font: inherit;
+}
+
+.punching-workspace .font-mono {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+}
+
+.punching-switch {
+  position: relative;
+  width: 46px;
+  height: 26px;
+  flex: 0 0 auto;
+  border: 1px solid var(--line-structural);
+  border-radius: 999px;
+  background: var(--surface-active);
+  cursor: pointer;
+}
+
+.punching-switch > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface-page);
+  transition: transform 160ms ease-out;
+}
+
+.punching-switch[data-state='checked'] {
+  background: hsl(var(--primary));
+}
+
+.punching-switch[data-state='checked'] > span {
+  transform: translateX(20px);
+}
+
+.diagram-axis {
+  stroke: var(--diagram-axis);
+  stroke-width: 0.8;
+  stroke-dasharray: 8 5 2 5;
+}
+
+.diagram-main {
+  fill: var(--contour-fill);
+  stroke: hsl(var(--foreground));
+  stroke-width: 2;
+}
+
+.diagram-open,
+.diagram-opening-base,
+.diagram-opening-excluded,
+.diagram-effective,
+.diagram-zone,
+.diagram-outer {
+  fill: none;
+}
+
+.diagram-opening-base {
+  stroke: hsl(var(--muted-foreground));
+  stroke-width: 1.2;
+  stroke-dasharray: 7 5;
+}
+
+.diagram-opening-excluded {
+  stroke: var(--danger);
+  stroke-width: 5;
+  stroke-linecap: butt;
+}
+
+.diagram-tangent {
+  stroke: var(--danger);
+  stroke-width: 1;
+  stroke-dasharray: 5 4;
+}
+
+.diagram-opening-coordinate {
+  stroke: hsl(var(--muted-foreground));
+  stroke-width: 0.7;
+  stroke-dasharray: 2 4;
+  opacity: 0.65;
+}
+
+.diagram-opening-label {
+  fill: hsl(var(--foreground));
+  stroke: hsl(var(--card));
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-family: var(--font-ui);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.diagram-effective {
+  stroke: #347c98;
+  stroke-width: 1.4;
+  stroke-dasharray: 3 4;
+}
+
+.diagram-zone {
+  stroke: var(--success);
+  stroke-width: 1.8;
+}
+
+.diagram-outer {
+  stroke: var(--success);
+  stroke-width: 1.5;
+  stroke-dasharray: 7 5;
+}
+
+.diagram-bar-considered {
+  fill: hsl(var(--primary));
+  stroke: hsl(var(--card));
+  stroke-width: 0.6;
+}
+
+.diagram-bar-excluded {
+  fill: hsl(var(--card));
+  stroke: hsl(var(--primary));
+  stroke-width: 1;
+}
+
+.diagram-dimension line {
+  stroke: hsl(var(--muted-foreground));
+  stroke-width: 0.8;
+}
+
+.diagram-dimension text,
+.diagram-callout text {
+  fill: hsl(var(--foreground));
+  stroke: hsl(var(--card));
+  stroke-width: 3px;
+  paint-order: stroke;
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+.diagram-callout path {
+  fill: none;
+  stroke: hsl(var(--primary));
+  stroke-width: 0.9;
+}
+
+.diagram-note {
+  fill: hsl(var(--muted-foreground));
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+@page {
+  size: A4;
+  margin: 13mm 14mm 15mm;
+}
+
+@media print {
+  html,
+  body,
+  #root,
+  #root > div {
+    min-height: 0 !important;
+    background: #fff !important;
+    color: #171a1c !important;
+  }
+
+  .site-header,
+  .site-footer,
+  .no-print {
+    display: none !important;
+  }
+
+  .punching-workspace {
+    padding: 0 !important;
+  }
+
+  .punching-workspace > .grid {
+    display: block !important;
+  }
+
+  #calculation-print-area {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  #calculation-print-area > section {
+    margin: 0 0 8mm !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+  }
+
+  #calculation-print-area > section:first-of-type,
+  #calculation-print-area > .opening-diagram-section {
+    break-inside: avoid;
+  }
+
+  .print-report-header {
+    display: block !important;
+  }
+
+  .calculation-report > section {
+    margin-top: 4mm !important;
+    break-inside: avoid;
+  }
+
+  .calculation-report .grid.gap-1 {
+    padding-top: 1.5mm;
+    padding-bottom: 1.5mm;
+  }
+
+  .calculation-report footer {
+    margin-top: 4mm !important;
+    padding-top: 3mm !important;
+    line-height: 1.45;
+    break-inside: avoid;
+  }
+
+  svg {
+    max-height: 112mm;
+  }
+
+  .diagram-svg {
+    min-width: 0 !important;
+    max-height: 132mm;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
