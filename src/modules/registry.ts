@@ -1,5 +1,6 @@
 import { rebarAnchorageModule } from './rebar-anchorage'
 import { sectionGeometryModule } from './section-geometry'
+import { punchingShearModule } from './punching-shear'
 import type { CalculationModule } from './types'
 
 // Добавьте импорт нового модуля и включите его в этот массив.
@@ -7,6 +8,7 @@ import type { CalculationModule } from './types'
 export const calculationModules: CalculationModule[] = [
   rebarAnchorageModule,
   sectionGeometryModule,
+  punchingShearModule,
 ]
 
 export const getModuleById = (id?: string) =>

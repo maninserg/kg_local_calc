@@ -1,3 +1,5 @@
+import type { ComponentType } from 'react'
+
 export type ModuleFieldOption = {
   label: string
   value: number
@@ -47,4 +49,6 @@ export type CalculationModule = {
   basis: string
   fields: ModuleField[]
   calculate: (input: ModuleInput) => CalculationResult
+  /** Сложные модули могут предоставить собственную рабочую область. */
+  Workspace?: ComponentType
 }

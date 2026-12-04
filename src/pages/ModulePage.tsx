@@ -323,5 +323,10 @@ export default function ModulePage() {
     )
   }
 
+  if (module.Workspace) {
+    const Workspace = module.Workspace
+    return <Workspace />
+  }
+
   return <ModuleWorkspace key={module.id} module={module} />
 }
