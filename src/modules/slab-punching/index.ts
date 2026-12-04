@@ -51,8 +51,18 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   const h0x = input.h0x
   const h0y = input.h0y
   const h0 = 0.5 * (h0x + h0y)
-  const columnX = input.columnX
-  const columnY = input.columnY
+  const isCircular = input.columnShape === 1
+  const isWallEnd = input.columnShape === 2
+  const columnX = isCircular
+    ? input.columnDiameter
+    : isWallEnd
+      ? input.wallLength
+      : input.columnX
+  const columnY = isCircular
+    ? input.columnDiameter
+    : isWallEnd
+      ? input.wallThickness
+      : input.columnY
   const force = tfToKn(input.force)
   const momentX = tfmToKnm(input.momentX)
   const momentY = tfmToKnm(input.momentY)
@@ -61,14 +71,38 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
 
   const contourX = columnX + h0
   const contourY = columnY + h0
-  const perimeter = 2 * (contourX + contourY)
+  const perimeter = isCircular
+    ? Math.PI * contourX
+    : isWallEnd
+      ? 2 * contourX + contourY
+      : 2 * (contourX + contourY)
   const concreteArea = perimeter * h0
   const concreteForce = (rbt * concreteArea) / 1000
 
-  // Линейный момент инерции замкнутого прямоугольного контура:
-  // Ibx = Lx³ / 6 + Ly · Lx² / 2, Wbx = Ibx / (Lx / 2).
-  const concreteModulusX = contourY * contourX + contourX ** 2 / 3
-  const concreteModulusY = contourX * contourY + contourY ** 2 / 3
+  // Для открытого П-образного контура центр тяжести смещён к свободному торцу.
+  // Моменты инерции трёх участков определяются с теоремой Штейнера.
+  const contourCentroidX = isWallEnd
+    ? (contourX * contourY) / (2 * perimeter)
+    : 0
+  const contourInertiaX = isWallEnd
+    ? contourX ** 3 / 6 +
+      2 * contourX * contourCentroidX ** 2 +
+      contourY * (contourX / 2 - contourCentroidX) ** 2
+    : 0
+  const additionalMomentX = (input.force * contourCentroidX) / 1000
+
+  // Прямоугольник: Ibx = Lx³ / 6 + Ly · Lx² / 2, Wbx = Ibx / (Lx / 2).
+  // Круглая колонна по СП 63.13330.2018: Wb = π(D + h0)² / 4.
+  const concreteModulusX = isCircular
+    ? (Math.PI * contourX ** 2) / 4
+    : isWallEnd
+      ? contourInertiaX / (contourX / 2 + contourCentroidX)
+      : contourY * contourX + contourX ** 2 / 3
+  const concreteModulusY = isCircular
+    ? concreteModulusX
+    : isWallEnd
+      ? contourX * contourY + contourY ** 2 / 6
+      : contourX * contourY + contourY ** 2 / 3
   const concreteMomentX = (rbt * concreteModulusX * h0) / 1e6
   const concreteMomentY = (rbt * concreteModulusY * h0) / 1e6
 
@@ -109,7 +143,11 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
 
     const outerContourX = columnX + 2 * input.csw + h0
     const outerContourY = columnY + 2 * input.csw + h0
-    outerPerimeter = 2 * (outerContourX + outerContourY)
+    outerPerimeter = isCircular
+      ? Math.PI * outerContourX
+      : isWallEnd
+        ? 2 * outerContourX + outerContourY
+        : 2 * (outerContourX + outerContourY)
     outerConcreteForce = (rbt * outerPerimeter * h0) / 1000
     outerRatio = force / outerConcreteForce
 
@@ -190,27 +228,61 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       unit: 'мм',
       formula: 'h0 = 0,5(h0x + h0y)',
     },
-    {
-      label: 'Размер расчётного контура в направлении X',
-      symbol: 'Lx',
-      value: format(contourX),
-      unit: 'мм',
-      formula: 'Lx = a + h0',
-    },
-    {
-      label: 'Размер расчётного контура в направлении Y',
-      symbol: 'Ly',
-      value: format(contourY),
-      unit: 'мм',
-      formula: 'Ly = b + h0',
-    },
+    ...(isCircular
+      ? [
+          {
+            label: 'Диаметр основного расчётного контура',
+            symbol: 'Dк',
+            value: format(contourX),
+            unit: 'мм',
+            formula: 'Dк = D + h0',
+          },
+        ]
+      : [
+          {
+            label: 'Размер расчётного контура в направлении X',
+            symbol: 'Lx',
+            value: format(contourX),
+            unit: 'мм',
+            formula: 'Lx = a + h0',
+          },
+          {
+            label: 'Размер расчётного контура в направлении Y',
+            symbol: 'Ly',
+            value: format(contourY),
+            unit: 'мм',
+            formula: 'Ly = b + h0',
+          },
+        ]),
     {
       label: 'Периметр расчётного контура бетона',
       symbol: 'u',
       value: format(perimeter),
       unit: 'мм',
-      formula: 'u = 2(Lx + Ly)',
+      formula: isCircular
+        ? 'u = π · Dк = π(D + h0)'
+        : isWallEnd
+          ? 'u = 2Lx + Ly — открытый П-образный контур'
+          : 'u = 2(Lx + Ly)',
     },
+    ...(isWallEnd
+      ? [
+          {
+            label: 'Эксцентриситет силы относительно центра тяжести контура',
+            symbol: 'xc',
+            value: format(contourCentroidX),
+            unit: 'мм',
+            formula: 'xc = Lx · Ly / (2u); центр тяжести смещён к свободному торцу',
+          },
+          {
+            label: 'Дополнительный момент от эксцентриситета силы',
+            symbol: 'ΔMx',
+            value: format(additionalMomentX),
+            unit: 'тс·м',
+            formula: 'ΔMx = F · xc / 1000; отдельно от введённого Mx',
+          },
+        ]
+      : []),
     {
       label: 'Площадь расчётного поперечного сечения',
       symbol: 'Ab',
@@ -237,14 +309,22 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       symbol: 'Wb,x',
       value: format(concreteModulusX),
       unit: 'мм²',
-      formula: 'Wb,x = Ly · Lx + Lx² / 3',
+      formula: isCircular
+        ? 'Wb,x = Wb = π(D + h0)² / 4'
+        : isWallEnd
+          ? 'Wb,x = [Lx³ / 6 + 2Lx · xc² + Ly(Lx / 2 − xc)²] / (Lx / 2 + xc)'
+          : 'Wb,x = Ly · Lx + Lx² / 3',
     },
     {
       label: 'Момент сопротивления контура в направлении Y',
       symbol: 'Wb,y',
       value: format(concreteModulusY),
       unit: 'мм²',
-      formula: 'Wb,y = Lx · Ly + Ly² / 3',
+      formula: isCircular
+        ? 'Wb,y = Wb = π(D + h0)² / 4'
+        : isWallEnd
+          ? 'Wb,y = Lx · Ly + Ly² / 6'
+          : 'Wb,y = Lx · Ly + Ly² / 3',
     },
     {
       label: 'Предельный момент, воспринимаемый бетоном, X',
@@ -304,7 +384,11 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
         symbol: 'uout',
         value: format(outerPerimeter),
         unit: 'мм',
-        formula: 'uout = 2[(a + 2csw + h0) + (b + 2csw + h0)]',
+        formula: isCircular
+          ? 'uout = π · Dout = π(D + 2csw + h0)'
+          : isWallEnd
+            ? 'uout = 2(a + 2csw + h0) + (b + 2csw + h0)'
+            : 'uout = 2[(a + 2csw + h0) + (b + 2csw + h0)]',
       },
       {
         label: 'Несущая способность внешнего контура по бетону',
@@ -360,9 +444,16 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     },
   )
 
+  const applicationNote = isWallEnd
+    ? 'Область применения: торец пилона-стены по схеме A5 пособия. Основной и внешний контуры открытые П-образные, без искусственного замыкания через продолжающуюся стену. Схема торца стены у края плиты (A6), отверстия ближе 6h и крестообразное расположение поперечной арматуры модуль не рассчитывает.'
+    : `Область применения: плоская плита с внутренней ${isCircular ? 'круглой грузовой площадкой диаметром D' : 'прямоугольной грузовой площадкой a × b'}. Расчётный контур замкнутый, расположен на расстоянии 0,5h0 от грани грузовой площадки. Краевые и угловые площадки, отверстия ближе 6h и крестообразное расположение поперечной арматуры модуль не рассчитывает.`
+  const forceAndMomentsNote = isWallEnd
+    ? `F должна быть определена по п. 8.1.46 за вычетом встречных сил. Введённые Mx и My учитываются в проверке по абсолютной величине. Дополнительный момент ΔMx = ${format(additionalMomentX)} тс·м от смещения центра тяжести открытого контура показан отдельно и автоматически не прибавлен к Mx; его необходимо учесть при определении вводимого момента с учётом знака и половины Mloc, чтобы избежать двойного учёта.`
+    : 'Вводимые F, Mx и My должны быть уже определены по п. 8.1.46: F — за вычетом встречных сил в пределах основания пирамиды продавливания; моменты — с учётом половины Mloc и дополнительного момента от внецентренного приложения силы. Моменты вводятся по абсолютной величине в плоскостях XZ и YZ.'
+
   const notes = [
-    'Область применения: плоская плита с внутренней прямоугольной грузовой площадкой a × b. Расчётный контур замкнутый, расположен на расстоянии 0,5h0 от грани грузовой площадки. Краевые и угловые площадки, отверстия ближе 6h, круглые колонны и крестообразное расположение поперечной арматуры модуль не рассчитывает.',
-    'Вводимые F, Mx и My должны быть уже определены по п. 8.1.46: F — за вычетом встречных сил в пределах основания пирамиды продавливания; моменты — с учётом половины Mloc и дополнительного момента от внецентренного приложения силы. Моменты вводятся по абсолютной величине в плоскостях XZ и YZ.',
+    applicationNote,
+    forceAndMomentsNote,
     `Rbt = ${format(mpaToKgfCm2(rbt))} кгс/см² получено умножением табличного сопротивления на γb = ${format(input.gammaB)} по п. 6.1.12.`,
   ]
 
@@ -397,6 +488,24 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     summary,
     items,
     notes,
+    diagram: {
+      kind: 'punching-plan',
+      h0,
+      csw: withTransverse ? input.csw : undefined,
+      ...(isCircular
+        ? { shape: 'circle', diameter: input.columnDiameter }
+        : isWallEnd
+          ? {
+              shape: 'wall-end',
+              columnX: input.wallLength,
+              columnY: input.wallThickness,
+            }
+          : {
+              shape: 'rectangle',
+              columnX: input.columnX,
+              columnY: input.columnY,
+            }),
+    },
   }
 }
 
@@ -405,15 +514,30 @@ const transverseVisibility = {
   value: 1,
 }
 
+const rectangularVisibility = {
+  fieldId: 'columnShape',
+  value: 0,
+}
+
+const circularVisibility = {
+  fieldId: 'columnShape',
+  value: 1,
+}
+
+const wallEndVisibility = {
+  fieldId: 'columnShape',
+  value: 2,
+}
+
 export const slabPunchingModule: CalculationModule = {
   id: 'slab-punching',
   code: 'ПР–001',
   title: 'Плита на продавливание',
   description:
-    'Внутренняя прямоугольная грузовая площадка: совместное действие силы и двух моментов, бетон и равномерно расположенная поперечная арматура.',
+    'Прямоугольная или круглая грузовая площадка и торец пилона-стены: совместное действие силы и двух моментов, бетон и равномерно расположенная поперечная арматура.',
   category: 'Прочность · Плиты',
   basis:
-    'СП 63.13330.2018, п. 8.1.46–8.1.52, 10.3.17; формулы (8.87)–(8.99)',
+    'СП 63.13330.2018, п. 8.1.46–8.1.52, 10.3.17; формулы (8.87)–(8.99); пособие по расчёту и конструированию зон продавливания, 2025, схема A5',
   fields: [
     {
       id: 'concrete',
@@ -435,6 +559,20 @@ export const slabPunchingModule: CalculationModule = {
       max: 1,
       step: 0.05,
       hint: 'Произведение применимых коэффициентов по п. 6.1.12. Без дополнительного учёта — 1,00.',
+    },
+    {
+      id: 'columnShape',
+      label: 'Расчётная схема грузовой площадки',
+      symbol: '—',
+      unit: '—',
+      type: 'select',
+      defaultValue: 0,
+      options: [
+        { label: 'Прямоугольная колонна', value: 0 },
+        { label: 'Круглая колонна', value: 1 },
+        { label: 'Торец пилона-стены', value: 2 },
+      ],
+      hint: 'Внутренняя колонна рассчитывается по замкнутому контуру, торец стены — по открытому П-образному контуру.',
     },
     {
       id: 'h0x',
@@ -467,6 +605,7 @@ export const slabPunchingModule: CalculationModule = {
       min: 1,
       max: 5000,
       step: 10,
+      visibleIf: rectangularVisibility,
       hint: 'Размер внутренней прямоугольной колонны или другой площадки передачи нагрузки.',
     },
     {
@@ -478,7 +617,44 @@ export const slabPunchingModule: CalculationModule = {
       min: 1,
       max: 5000,
       step: 10,
+      visibleIf: rectangularVisibility,
       hint: 'Расчётный контур имеет размеры (a + h0) × (b + h0).',
+    },
+    {
+      id: 'columnDiameter',
+      label: 'Диаметр круглой грузовой площадки',
+      symbol: 'D',
+      unit: 'мм',
+      defaultValue: 400,
+      min: 1,
+      max: 5000,
+      step: 10,
+      visibleIf: circularVisibility,
+      hint: 'Диаметр внутренней круглой колонны или другой площадки передачи нагрузки. Основной контур имеет диаметр D + h0.',
+    },
+    {
+      id: 'wallLength',
+      label: 'Длина стены от свободного торца',
+      symbol: 'a',
+      unit: 'мм',
+      defaultValue: 800,
+      min: 1,
+      max: 10000,
+      step: 10,
+      visibleIf: wallEndVisibility,
+      hint: 'Размер стены в направлении X, перпендикулярном свободному торцу. Открытые участки основного контура имеют длину a + h0.',
+    },
+    {
+      id: 'wallThickness',
+      label: 'Толщина стены',
+      symbol: 'b',
+      unit: 'мм',
+      defaultValue: 250,
+      min: 1,
+      max: 5000,
+      step: 10,
+      visibleIf: wallEndVisibility,
+      hint: 'Размер торца стены в направлении Y. Поперечный участок основного контура имеет длину b + h0.',
     },
     {
       id: 'force',
