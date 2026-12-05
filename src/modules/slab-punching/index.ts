@@ -10,6 +10,7 @@ import type {
   CalculationModule,
   CalculationResult,
   ModuleInput,
+  PunchingReinforcementDiagram,
 } from '../types'
 
 const numberFormat = new Intl.NumberFormat('ru-RU', {
@@ -46,6 +47,217 @@ const transverseReinforcementOptions = [
 }))
 
 const EPSILON = 1e-9
+const BAR_DIAMETERS = [6, 8, 10, 12, 14, 16, 18, 20, 22, 25]
+
+const roundDownTo5 = (value: number) =>
+  value < 5 ? value : Math.floor((value + EPSILON) / 5) * 5
+const roundUpTo5 = (value: number) =>
+  value < 5 ? value : Math.ceil((value - EPSILON) / 5) * 5
+
+const getRowOffsets = (firstOffset: number, spacing: number, limit: number) => {
+  const offsets: number[] = []
+  for (
+    let offset = firstOffset;
+    offset <= limit + EPSILON && offsets.length < 1000;
+    offset += spacing
+  ) {
+    offsets.push(offset)
+  }
+  return offsets
+}
+
+type AutoSelection = PunchingReinforcementDiagram & {
+  csw: number
+  qsw: number
+}
+
+type AutoSelectionResult = {
+  selection?: AutoSelection
+  requiredQsw?: number
+  reason?: string
+}
+
+type AutoSelectionParameters = {
+  shape: 0 | 1 | 2
+  columnX: number
+  columnY: number
+  h0: number
+  force: number
+  momentX: number
+  momentY: number
+  rbt: number
+  rsw: number
+  perimeter: number
+  concreteForce: number
+  concreteModulusX: number
+  concreteModulusY: number
+  concreteMomentX: number
+  concreteMomentY: number
+}
+
+function selectAutomaticReinforcement({
+  shape,
+  columnX,
+  columnY,
+  h0,
+  force,
+  momentX,
+  momentY,
+  rbt,
+  rsw,
+  perimeter,
+  concreteForce,
+  concreteModulusX,
+  concreteModulusY,
+  concreteMomentX,
+  concreteMomentY,
+}: AutoSelectionParameters): AutoSelectionResult {
+  const checkIntensity = (qsw: number) => {
+    const rawForce = (0.8 * qsw * perimeter) / 1000
+    if (rawForce + EPSILON < 0.25 * concreteForce) return false
+    const reinforcementForce = Math.min(rawForce, concreteForce)
+    const reinforcementMomentX = Math.min(
+      (0.8 * qsw * concreteModulusX) / 1e6,
+      concreteMomentX,
+    )
+    const reinforcementMomentY = Math.min(
+      (0.8 * qsw * concreteModulusY) / 1e6,
+      concreteMomentY,
+    )
+    const forceRatio = force / (concreteForce + reinforcementForce)
+    const momentRatio =
+      momentX / (concreteMomentX + reinforcementMomentX) +
+      momentY / (concreteMomentY + reinforcementMomentY)
+    return (
+      forceRatio + momentRatio <= 1 + EPSILON &&
+      momentRatio <= 0.5 * forceRatio + EPSILON
+    )
+  }
+
+  const maximumQsw = Math.min(
+    (concreteForce * 1000) / (0.8 * perimeter),
+    (concreteMomentX * 1e6) / (0.8 * concreteModulusX),
+    (concreteMomentY * 1e6) / (0.8 * concreteModulusY),
+  )
+  if (!checkIntensity(maximumQsw)) {
+    return {
+      reason:
+        'даже предельно допустимый вклад равномерной поперечной арматуры не обеспечивает условия прочности; необходимо изменить толщину плиты, класс бетона или расчётную схему',
+    }
+  }
+
+  const minimumQsw =
+    (0.25 * concreteForce * 1000) / (0.8 * perimeter)
+  let low = minimumQsw
+  let high = maximumQsw
+  for (let iteration = 0; iteration < 70; iteration += 1) {
+    const middle = (low + high) / 2
+    if (checkIntensity(middle)) high = middle
+    else low = middle
+  }
+  const requiredQsw = high
+
+  const minimumZoneWidth = 1.5 * h0
+  const requiredOuterPerimeter = (force * 1000) / (rbt * h0)
+  const requiredZoneWidth = shape === 1
+    ? (requiredOuterPerimeter / Math.PI - columnX - h0) / 2
+    : shape === 2
+      ? (requiredOuterPerimeter / 3 - columnX - h0) / 2
+      : (requiredOuterPerimeter / 2 - columnX - columnY - 2 * h0) / 4
+  const csw = roundUpTo5(Math.max(minimumZoneWidth, requiredZoneWidth))
+  if (csw > 5000) {
+    return {
+      requiredQsw,
+      reason:
+        'для проверки внешнего контура требуется зона армирования шириной более 5000 мм; необходимо изменить конструктивное решение',
+    }
+  }
+
+  const radialLimit = Math.min(h0 / 3, 300)
+  const maximumRadialSpacing = roundDownTo5(radialLimit)
+  const firstOffsetCandidates = Array.from(new Set([
+    roundUpTo5(h0 / 3),
+    roundDownTo5(h0 / 2),
+  ])).filter((offset) =>
+    offset + EPSILON >= h0 / 3 && offset <= h0 / 2 + EPSILON,
+  )
+  const tangentialLimit = shape === 0
+    ? Math.min((columnX + h0) / 4, (columnY + h0) / 4)
+    : (columnX + h0) / 4
+  const maximumTangentialSpacing = roundDownTo5(tangentialLimit)
+
+  let best:
+    | (AutoSelection & { steelIntensity: number })
+    | undefined
+
+  for (
+    let radialSpacing = maximumRadialSpacing;
+    radialSpacing >= Math.min(20, maximumRadialSpacing) - EPSILON;
+    radialSpacing = Math.max(0, radialSpacing - 5)
+  ) {
+    if (radialSpacing <= 0 || radialSpacing > radialLimit + EPSILON) continue
+    for (const firstOffset of firstOffsetCandidates) {
+      const accountedOffsets = getRowOffsets(firstOffset, radialSpacing, h0)
+        .filter((offset) => offset + EPSILON >= h0 / 3)
+      const accountedRows = accountedOffsets.length
+      if (accountedRows === 0) continue
+
+      for (
+        let tangentialSpacing = maximumTangentialSpacing;
+        tangentialSpacing >= Math.min(20, maximumTangentialSpacing) - EPSILON;
+        tangentialSpacing = Math.max(0, tangentialSpacing - 5)
+      ) {
+        if (
+          tangentialSpacing <= 0 ||
+          tangentialSpacing > tangentialLimit + EPSILON
+        ) continue
+
+        for (const diameter of BAR_DIAMETERS) {
+          const barArea = (Math.PI * diameter ** 2) / 4
+          const asw = accountedRows * barArea
+          const steelIntensity = asw / tangentialSpacing
+          const qsw = (rsw * asw) / tangentialSpacing
+          if (qsw + EPSILON < requiredQsw || !checkIntensity(qsw)) continue
+
+          const candidateIsBetter = !best ||
+            steelIntensity < best.steelIntensity - EPSILON ||
+            (Math.abs(steelIntensity - best.steelIntensity) <= EPSILON &&
+              (tangentialSpacing > best.tangentialSpacing + EPSILON ||
+                (Math.abs(tangentialSpacing - best.tangentialSpacing) <= EPSILON &&
+                  diameter < best.diameter)))
+          if (candidateIsBetter) {
+            best = {
+              diameter,
+              barArea,
+              asw,
+              accountedRows,
+              firstOffset,
+              radialSpacing,
+              tangentialSpacing,
+              rowOffsets: getRowOffsets(firstOffset, radialSpacing, csw),
+              csw,
+              qsw,
+              steelIntensity,
+            }
+          }
+          break
+        }
+      }
+    }
+    if (radialSpacing === 0) break
+  }
+
+  if (!best) {
+    return {
+      requiredQsw,
+      reason:
+        'не удалось разместить стержни стандартных диаметров с соблюдением конструктивных ограничений',
+    }
+  }
+
+  const selection: AutoSelection = best
+  return { selection, requiredQsw }
+}
 
 export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   const h0x = input.h0x
@@ -67,7 +279,8 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   const momentX = tfmToKnm(input.momentX)
   const momentY = tfmToKnm(input.momentY)
   const rbt = input.concrete * input.gammaB
-  const withTransverse = input.transverseReinforcement === 1
+  const manualTransverse = input.transverseReinforcement === 1
+  const automaticTransverse = input.transverseReinforcement === 2
 
   const contourX = columnX + h0
   const contourY = columnY + h0
@@ -100,6 +313,35 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       : contourX * contourY + contourY ** 2 / 3
   const concreteMomentX = (rbt * concreteModulusX * h0) / 1e6
   const concreteMomentY = (rbt * concreteModulusY * h0) / 1e6
+  const concreteForceRatio = force / concreteForce
+  const concreteMomentRatio =
+    momentX / concreteMomentX + momentY / concreteMomentY
+  const concreteTotalRatio = concreteForceRatio + concreteMomentRatio
+  const concretePasses =
+    concreteTotalRatio <= 1 + EPSILON &&
+    concreteMomentRatio <= 0.5 * concreteForceRatio + EPSILON
+  const automaticSelectionResult = automaticTransverse && !concretePasses
+    ? selectAutomaticReinforcement({
+        shape: input.columnShape as 0 | 1 | 2,
+        columnX,
+        columnY,
+        h0,
+        force,
+        momentX,
+        momentY,
+        rbt,
+        rsw: input.rsw,
+        perimeter,
+        concreteForce,
+        concreteModulusX,
+        concreteModulusY,
+        concreteMomentX,
+        concreteMomentY,
+      })
+    : undefined
+  const automaticSelection = automaticSelectionResult?.selection
+  const withTransverse = manualTransverse || Boolean(automaticSelection)
+  const selectedCsw = manualTransverse ? input.csw : automaticSelection?.csw
 
   let qsw = 0
   let rawReinforcementForce = 0
@@ -112,12 +354,15 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   let outerConcreteForce = 0
   let outerRatio = 0
   let spacingLimit = 0
+  let tangentialSpacingLimit = 0
   let minimumZoneWidth = 0
   let constructionComplies = true
   let reinforcementIsEffective = false
 
   if (withTransverse) {
-    qsw = (input.rsw * input.asw) / input.sw
+    qsw = manualTransverse
+      ? (input.rsw * input.asw) / input.sw
+      : automaticSelection!.qsw
     rawReinforcementForce = (0.8 * qsw * perimeter) / 1000
     rawReinforcementMomentX = (0.8 * qsw * concreteModulusX) / 1e6
     rawReinforcementMomentY = (0.8 * qsw * concreteModulusY) / 1e6
@@ -136,8 +381,8 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       )
     }
 
-    const outerContourX = columnX + 2 * input.csw + h0
-    const outerContourY = columnY + 2 * input.csw + h0
+    const outerContourX = columnX + 2 * selectedCsw! + h0
+    const outerContourY = columnY + 2 * selectedCsw! + h0
     outerPerimeter = isCircular
       ? Math.PI * outerContourX
       : isWallEnd
@@ -147,10 +392,18 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     outerRatio = force / outerConcreteForce
 
     spacingLimit = Math.min(h0 / 3, 300)
+    tangentialSpacingLimit = isCircular
+      ? contourX / 4
+      : Math.min(contourX / 4, contourY / 4)
     minimumZoneWidth = 1.5 * h0
-    constructionComplies =
-      input.sw <= spacingLimit + EPSILON &&
-      input.csw + EPSILON >= minimumZoneWidth
+    constructionComplies = manualTransverse
+      ? input.sw <= spacingLimit + EPSILON &&
+        selectedCsw! + EPSILON >= minimumZoneWidth
+      : automaticSelection!.radialSpacing <= spacingLimit + EPSILON &&
+        automaticSelection!.firstOffset + EPSILON >= h0 / 3 &&
+        automaticSelection!.firstOffset <= h0 / 2 + EPSILON &&
+        automaticSelection!.tangentialSpacing <= tangentialSpacingLimit + EPSILON &&
+        selectedCsw! + EPSILON >= minimumZoneWidth
   }
 
   const ultimateForce = concreteForce + reinforcementForce
@@ -187,11 +440,31 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     failures.push('конструктивные требования п. 10.3.17')
   }
 
-  const summary = passed
-    ? `Прочность на продавливание обеспечена. ηΣ = ${formatRatio(totalRatio)} ≤ 1; ηM = ${formatRatio(momentRatio)} ≤ 0,5ηF = ${formatRatio(momentLimit)}.`
-    : `Проверка не пройдена: ${failures.join('; ')}.`
+  const summary = automaticTransverse
+    ? concretePasses
+      ? `Прочность обеспечена бетоном без поперечной арматуры; подбор не требуется. ηΣ = ${formatRatio(totalRatio)} ≤ 1.`
+      : automaticSelection && passed
+        ? `Без поперечной арматуры прочность не обеспечена (ηΣ,0 = ${formatRatio(concreteTotalRatio)}). Подобрана арматура Ø${automaticSelection.diameter} мм; после подбора ηΣ = ${formatRatio(totalRatio)} ≤ 1.`
+        : automaticSelectionResult?.reason
+          ? `Автоматический подбор не выполнен: ${automaticSelectionResult.reason}.`
+          : `Проверка после автоматического подбора не пройдена: ${failures.join('; ')}.`
+    : passed
+      ? `Прочность на продавливание обеспечена. ηΣ = ${formatRatio(totalRatio)} ≤ 1; ηM = ${formatRatio(momentRatio)} ≤ 0,5ηF = ${formatRatio(momentLimit)}.`
+      : `Проверка не пройдена: ${failures.join('; ')}.`
 
   const items: CalculationResult['items'] = [
+    ...(automaticTransverse
+      ? [
+          {
+            label: 'Совместное действие силы и моментов без арматуры',
+            symbol: 'ηΣ,0',
+            value: formatRatio(concreteTotalRatio),
+            formula: concretePasses
+              ? 'Проверка бетона проходит; автоматический подбор не выполняется'
+              : 'Проверка бетона не проходит; требуется подбор поперечной арматуры',
+          },
+        ]
+      : []),
     {
       label: 'Совместное действие силы и моментов',
       symbol: 'ηΣ',
@@ -337,6 +610,77 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     },
   ]
 
+  if (automaticSelectionResult?.requiredQsw !== undefined) {
+    items.push({
+      label: 'Минимально необходимая интенсивность поперечного армирования',
+      symbol: 'qsw,req',
+      value: format(nPerMmToKgfPerMm(automaticSelectionResult.requiredQsw)),
+      unit: 'кгс/мм',
+      formula: 'Определена из условий ηΣ ≤ 1 и ηM ≤ 0,5ηF с учётом нормативных ограничений вклада арматуры',
+    })
+  }
+
+  if (automaticSelection) {
+    items.push(
+      {
+        label: 'Подобранный диаметр поперечной арматуры',
+        symbol: '⌀sw',
+        value: format(automaticSelection.diameter),
+        unit: 'мм',
+        formula: `Класс арматуры: Rsw = ${format(mpaToKgfCm2(input.rsw))} кгс/см²`,
+      },
+      {
+        label: 'Число учитываемых рядов в сечении',
+        symbol: 'nуч',
+        value: format(automaticSelection.accountedRows),
+        unit: 'шт.',
+        formula: 'Ряды в пределах h0 от грани площадки, но не ближе h0/3 к ней',
+      },
+      {
+        label: 'Площадь учитываемых стержней в сечении',
+        symbol: 'Asw',
+        value: format(automaticSelection.asw),
+        unit: 'мм²',
+        formula: 'Asw = nуч · π⌀sw² / 4',
+      },
+      {
+        label: 'Расстояние от грани площадки до первого ряда',
+        symbol: 's0',
+        value: format(automaticSelection.firstOffset),
+        unit: 'мм',
+        formula: 'h0/3 ≤ s0 ≤ h0/2',
+      },
+      {
+        label: 'Шаг рядов нормально к контуру',
+        symbol: 'sd',
+        value: format(automaticSelection.radialSpacing),
+        unit: 'мм',
+        formula: 'sd ≤ min(h0/3; 300)',
+      },
+      {
+        label: 'Шаг стержней вдоль контура',
+        symbol: 'sw',
+        value: format(automaticSelection.tangentialSpacing),
+        unit: 'мм',
+        formula: 'sw ≤ Lx/4 и sw ≤ Ly/4; для круглого контура принято sw ≤ Dк/4',
+      },
+      {
+        label: 'Общее число рядов в зоне армирования',
+        symbol: 'nряд',
+        value: format(automaticSelection.rowOffsets.length),
+        unit: 'шт.',
+        formula: 'Включая ряды за пределами пирамиды продавливания, показанные незакрашенными',
+      },
+      {
+        label: 'Принятая ширина зоны поперечного армирования',
+        symbol: 'csw',
+        value: format(automaticSelection.csw),
+        unit: 'мм',
+        formula: 'Принята не менее 1,5h0 и увеличена при необходимости до прохождения внешнего контура',
+      },
+    )
+  }
+
   if (withTransverse) {
     items.push(
       {
@@ -399,12 +743,25 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
         formula: 'По п. 8.1.47: ηout = F / Fb,ult,out ≤ 1',
       },
       {
-        label: 'Предельный шаг поперечной арматуры',
-        symbol: 'sw,lim',
+        label: 'Предельный шаг нормально к контуру',
+        symbol: manualTransverse ? 'sw,lim' : 'sd,lim',
         value: format(spacingLimit),
         unit: 'мм',
-        formula: 'Принятая схема: sw ≤ min(h0 / 3; 300)',
+        formula: 'Принятая схема: шаг нормально к контуру ≤ min(h0 / 3; 300)',
       },
+      ...(!manualTransverse
+        ? [
+            {
+              label: 'Предельный шаг вдоль контура',
+              symbol: 'sw,lim',
+              value: format(tangentialSpacingLimit),
+              unit: 'мм',
+              formula: isCircular
+                ? 'Для равномерного кругового размещения принято sw ≤ Dк/4'
+                : 'По рисунку 8.13: sw ≤ Lx/4 и sw ≤ Ly/4',
+            },
+          ]
+        : []),
       {
         label: 'Минимальная ширина зоны поперечного армирования',
         symbol: 'csw,min',
@@ -453,9 +810,17 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
   ]
 
   if (!withTransverse) {
-    notes.push(
-      'Поперечная арматура в расчёте не учитывается. Проверка выполнена по бетону согласно п. 8.1.47 и 8.1.49.',
-    )
+    if (automaticTransverse) {
+      notes.push(
+        concretePasses
+          ? 'Проверка бетона без поперечной арматуры проходит, поэтому автоматический подбор не выполнялся и армирование по расчёту не назначается.'
+          : `Поперечная арматура не назначена: ${automaticSelectionResult?.reason ?? 'автоматический подбор не дал допустимого решения'}.`,
+      )
+    } else {
+      notes.push(
+        'Поперечная арматура в расчёте не учитывается. Проверка выполнена по бетону согласно п. 8.1.47 и 8.1.49.',
+      )
+    }
   } else {
     if (!reinforcementIsEffective) {
       notes.push(
@@ -472,9 +837,11 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
       )
     }
     notes.push(
-      `Внешний контур проверен только на силу F по п. 8.1.47, как требует п. 8.1.48. Принята равномерная зона армирования шириной csw = ${format(input.csw)} мм от грани грузовой площадки; расчётный контур расположен ещё на 0,5h0 снаружи этой зоны.`,
-      `Проверены шаг sw ≤ min(h0/3; 300) = ${format(spacingLimit)} мм и ширина зоны csw ≥ 1,5h0 = ${format(minimumZoneWidth)} мм. Дополнительно необходимо обеспечить: ближайшие стержни на расстоянии от h0/3 до h0/2 от грузовой площадки, шаг параллельно сторонам контура не более 1/4 их длины и надёжную анкеровку поперечной арматуры.`,
-      'Увеличение шага до h0/2 допускается п. 10.3.17 только при рассмотрении наиболее невыгодного положения пирамиды продавливания и учёте лишь пересекающих её стержней; такая схема в модуле не реализована.',
+      `Внешний контур проверен только на силу F по п. 8.1.47, как требует п. 8.1.48. Принята равномерная зона армирования шириной csw = ${format(selectedCsw!)} мм от грани грузовой площадки; расчётный контур расположен ещё на 0,5h0 снаружи этой зоны.`,
+      manualTransverse
+        ? `Проверены шаг sw ≤ min(h0/3; 300) = ${format(spacingLimit)} мм и ширина зоны csw ≥ 1,5h0 = ${format(minimumZoneWidth)} мм. Дополнительно необходимо обеспечить: ближайшие стержни на расстоянии от h0/3 до h0/2 от грузовой площадки, шаг параллельно сторонам контура не более 1/4 их длины и надёжную анкеровку поперечной арматуры.`
+        : `Автоматически подобраны Ø${format(automaticSelection!.diameter)} мм, ${format(automaticSelection!.accountedRows)} учитываемых ряда, s0 = ${format(automaticSelection!.firstOffset)} мм, sd = ${format(automaticSelection!.radialSpacing)} мм и sw = ${format(automaticSelection!.tangentialSpacing)} мм. Asw — площадь учитываемых стержней в нормальном к контуру сечении; фактический шаг стержней по сторонам и дуге не превышает sw. Закрашенные и незакрашенные стержни на схеме различают учитываемую и дальнюю части зоны.`,
+      'Необходимо обеспечить надёжную анкеровку поперечной арматуры. Увеличение шага до h0/2 допускается п. 10.3.17 только при рассмотрении наиболее невыгодного положения пирамиды продавливания и учёте лишь пересекающих её стержней; такая схема в модуле не реализована.',
     )
   }
 
@@ -486,7 +853,19 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
     diagram: {
       kind: 'punching-plan',
       h0,
-      csw: withTransverse ? input.csw : undefined,
+      csw: selectedCsw,
+      reinforcement: automaticSelection
+        ? {
+            diameter: automaticSelection.diameter,
+            barArea: automaticSelection.barArea,
+            asw: automaticSelection.asw,
+            accountedRows: automaticSelection.accountedRows,
+            firstOffset: automaticSelection.firstOffset,
+            radialSpacing: automaticSelection.radialSpacing,
+            tangentialSpacing: automaticSelection.tangentialSpacing,
+            rowOffsets: automaticSelection.rowOffsets,
+          }
+        : undefined,
       ...(isCircular
         ? { shape: 'circle', diameter: input.columnDiameter }
         : isWallEnd
@@ -506,6 +885,11 @@ export function calculateSlabPunching(input: ModuleInput): CalculationResult {
 const transverseVisibility = {
   fieldId: 'transverseReinforcement',
   value: 1,
+}
+
+const transverseClassVisibility = {
+  fieldId: 'transverseReinforcement',
+  value: [1, 2],
 }
 
 const rectangularVisibility = {
@@ -677,12 +1061,13 @@ export const slabPunchingModule: CalculationModule = {
       symbol: '—',
       unit: '—',
       type: 'select',
-      defaultValue: 0,
+      defaultValue: 2,
       options: [
+        { label: 'Подобрать, если бетон не проходит', value: 2 },
         { label: 'Не учитывать', value: 0 },
-        { label: 'Учитывать · равномерно по контуру', value: 1 },
+        { label: 'Задать вручную · равномерно по контуру', value: 1 },
       ],
-      hint: 'Учитывается только арматура, нормальная к плоскости плиты и равномерно расположенная вдоль расчётного контура.',
+      hint: 'В автоматическом режиме сначала проверяется бетон. При недостаточной прочности подбираются диаметр, число рядов, шаги и ширина зоны равномерного армирования.',
     },
     {
       id: 'rsw',
@@ -692,8 +1077,8 @@ export const slabPunchingModule: CalculationModule = {
       type: 'select',
       defaultValue: 280,
       options: transverseReinforcementOptions,
-      visibleIf: transverseVisibility,
-      hint: `Расчётное сопротивление по таблице 6.15; для всех классов Rsw не более ${format(mpaToKgfCm2(300))} кгс/см².`,
+      visibleIf: transverseClassVisibility,
+      hint: `Расчётное сопротивление по таблице 6.15; для всех классов Rsw не более ${format(mpaToKgfCm2(300))} кгс/см². Используется в ручном и автоматическом режимах.`,
     },
     {
       id: 'asw',
