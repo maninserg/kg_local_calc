@@ -115,10 +115,14 @@ export async function downloadCalculationPdf(
   y += 9
 
   writeLine('Исходные данные', { size: 12, bold: true, gap: 7 })
-  const visibleFields = module.fields.filter(
-    (field) =>
-      !field.visibleIf || input[field.visibleIf.fieldId] === field.visibleIf.value,
-  )
+  const visibleFields = module.fields.filter((field) => {
+    if (!field.visibleIf) return true
+    const expected = field.visibleIf.value
+    const actual = input[field.visibleIf.fieldId]
+    return Array.isArray(expected)
+      ? expected.includes(actual)
+      : actual === expected
+  })
   for (const field of visibleFields) {
     pdf.setFont('DejaVuSans', 'normal')
     pdf.setFontSize(10)
@@ -145,7 +149,7 @@ export async function downloadCalculationPdf(
   y += 3
 
   if (result.diagram?.kind === 'punching-plan') {
-    ensureSpace(120)
+    ensureSpace(result.diagram.csw !== undefined ? 190 : 120)
     writeLine('Схема в плане', { size: 12, bold: true, gap: 7 })
     y = drawPunchingPlanPdf(pdf, result.diagram, margin, y, width)
     y += 6
@@ -182,27 +186,28 @@ export async function downloadCalculationPdf(
   }
 
   if (result.notes?.length) {
-    y += 3
+    y += 1
+    pdf.setDrawColor(112, 112, 112)
     pdf.line(margin, y, margin + width, y)
-    y += 10
+    y += 8
     writeLine('Примечания', { size: 12, bold: true, gap: 7 })
     for (const note of result.notes) {
-      writeLine(`— ${note}`, { size: 9, gap: 5 })
-      y += 2
+      writeLine(`— ${note}`, { size: 9, gap: 4.2 })
+      y += 1
     }
   }
 
-  y += 4
+  y += 1
   writeLine(
     `Сформировано: ${new Intl.DateTimeFormat('ru-RU', {
       dateStyle: 'long',
       timeStyle: 'short',
     }).format(new Date())}`,
-    { size: 8, gap: 5 },
+    { size: 8, gap: 4 },
   )
   writeLine(
     'Отчёт сформирован локально в браузере. Перед использованием проверьте исходные данные и область применения расчётного модуля.',
-    { size: 8, gap: 5 },
+    { size: 8, gap: 4 },
   )
 
   const pageCount = pdf.getNumberOfPages()

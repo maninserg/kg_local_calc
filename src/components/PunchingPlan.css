@@ -17,11 +17,17 @@
 }
 
 .punching-plan__heading > span {
-  color: var(--text-secondary);
+  color: var(--plan-main, var(--text-secondary));
   font-family: var(--font-ui);
   font-size: 9px;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+}
+
+.punching-plan__canvas {
+  margin-top: 12px;
+  overflow-x: auto;
+  outline-offset: 4px;
 }
 
 .punching-plan__svg {
@@ -30,79 +36,166 @@
   height: auto;
 }
 
+.punching-plan__sheet {
+  fill: var(--plan-background);
+  stroke: var(--plan-grid);
+  stroke-width: 1;
+}
+
+.punching-plan__grid {
+  stroke: none;
+}
+
+.punching-plan__grid-line {
+  fill: none;
+  stroke: var(--plan-grid);
+  stroke-width: 0.65;
+}
+
+.punching-plan__sheet-corners {
+  fill: none;
+  stroke: var(--plan-frame);
+  stroke-width: 1.4;
+}
+
+.punching-plan__sheet-title {
+  fill: var(--plan-dimension);
+  font-family: var(--font-ui);
+  font-size: 8px;
+  letter-spacing: 1.2px;
+}
+
 .punching-plan__axis {
-  stroke: var(--line-soft);
+  stroke: var(--plan-axis);
+  stroke-dasharray: 2 4;
   stroke-width: 1;
 }
 
 .punching-plan__axis-label {
-  fill: var(--text-secondary);
+  fill: var(--plan-dimension);
   font-family: var(--font-ui);
   font-size: 11px;
+  font-weight: 600;
 }
 
 .punching-plan__wall-extension {
-  stroke: var(--text-secondary);
+  stroke: var(--plan-column);
   stroke-dasharray: 3 3;
-  stroke-width: 1;
+  stroke-width: 1.2;
 }
 
 .punching-plan__centroid {
-  fill: var(--surface-page);
-  stroke: var(--text-primary);
-  stroke-width: 1.2;
+  fill: var(--plan-background);
+  stroke: var(--plan-main);
+  stroke-width: 1.4;
   vector-effect: non-scaling-stroke;
 }
 
 .punching-plan__centroid-label {
-  fill: var(--surface-page);
+  fill: var(--plan-background);
   font-family: var(--font-ui);
   font-size: 10px;
+  font-weight: 700;
 }
 
 .punching-plan__outer,
 .punching-plan__zone,
+.punching-plan__accounted,
 .punching-plan__main {
   fill: none;
   vector-effect: non-scaling-stroke;
 }
 
 .punching-plan__outer {
-  stroke: var(--text-secondary);
-  stroke-dasharray: 5 4;
-  stroke-width: 1.4;
+  stroke: var(--plan-outer);
+  stroke-dasharray: 8 5;
+  stroke-width: 1.8;
 }
 
 .punching-plan__zone {
-  fill: var(--surface-hover);
-  stroke: var(--text-secondary);
+  fill: var(--plan-zone-fill);
+  stroke: var(--plan-zone);
   stroke-dasharray: 2 3;
-  stroke-width: 1.2;
+  stroke-width: 1.6;
 }
 
 .punching-plan__svg[data-punching-plan='wall-end'] .punching-plan__zone {
   fill: none;
 }
 
+.punching-plan__accounted {
+  stroke: var(--plan-accounted);
+  stroke-dasharray: 7 4;
+  stroke-width: 1.9;
+}
+
 .punching-plan__main {
-  stroke: var(--text-primary);
-  stroke-dasharray: 10 5;
-  stroke-width: 1.8;
+  stroke: var(--plan-main);
+  stroke-width: 2.2;
 }
 
 .punching-plan__column {
-  fill: var(--text-primary);
-  stroke: var(--text-primary);
-  stroke-width: 1;
+  fill: var(--plan-column);
+  stroke: var(--plan-column);
+  stroke-width: 1.2;
+}
+
+.punching-plan__bar {
+  stroke-width: 1.3;
+  vector-effect: non-scaling-stroke;
+}
+
+.punching-plan__bar--accounted {
+  fill: var(--plan-bar-accounted);
+  stroke: var(--plan-bar-accounted);
+}
+
+.punching-plan__bar--outer {
+  fill: var(--plan-bar-outer);
+  stroke: var(--plan-zone);
+}
+
+.punching-plan__callout line {
+  stroke: currentColor;
+  stroke-width: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+.punching-plan__callout circle {
+  fill: currentColor;
+}
+
+.punching-plan__callout text {
+  fill: currentColor;
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.punching-plan__dimension {
+  fill: none;
+  stroke: var(--plan-dimension);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+
+.punching-plan__dimension text {
+  fill: var(--plan-dimension);
+  stroke: var(--plan-background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  paint-order: stroke fill;
+  font-family: var(--font-ui);
+  font-size: 9px;
 }
 
 .punching-plan__legend {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
-  margin: 0;
+  gap: 0 24px;
+  margin: 16px 0 0;
   border-top: 1px solid var(--line-soft);
-  padding: 18px 0 0;
+  padding: 8px 0 0;
   list-style: none;
 }
 
@@ -112,6 +205,8 @@
   grid-template-columns: 28px minmax(0, 1fr);
   align-items: center;
   gap: 3px 10px;
+  border-bottom: 1px solid var(--line-soft);
+  padding: 10px 0;
   font-size: 11px;
   line-height: 1.45;
 }
@@ -132,35 +227,64 @@
 }
 
 .plan-swatch--column {
-  background: var(--text-primary);
+  background: var(--plan-column);
 }
 
 .plan-swatch--main,
+.plan-swatch--accounted,
 .plan-swatch--outer {
   height: 0;
-  border-top: 2px dashed var(--text-primary);
+  border-top: 2px solid var(--plan-main);
+}
+
+.plan-swatch--accounted {
+  border-top-style: dashed;
+  border-top-color: var(--plan-accounted);
 }
 
 .plan-swatch--outer {
-  border-top-width: 1px;
-  border-top-color: var(--text-secondary);
+  border-top-style: dashed;
+  border-top-color: var(--plan-outer);
 }
 
 .plan-swatch--zone {
-  border: 1px dotted var(--text-secondary);
-  background: var(--surface-hover);
+  border: 1px dotted var(--plan-zone);
+  background: var(--plan-zone-fill);
 }
 
 .plan-swatch--centroid {
   width: 12px;
   height: 12px;
   margin-left: 6px;
-  border: 1px solid var(--text-primary);
+  border: 1.5px solid var(--plan-main);
   border-radius: 50%;
-  background: var(--surface-page);
+  background: var(--plan-background);
+}
+
+.plan-swatch--bar-accounted,
+.plan-swatch--bar-outer {
+  width: 10px;
+  height: 10px;
+  margin-left: 7px;
+  border: 1.5px solid var(--plan-bar-accounted);
+  border-radius: 50%;
+}
+
+.plan-swatch--bar-accounted {
+  background: var(--plan-bar-accounted);
+}
+
+.plan-swatch--bar-outer {
+  border-color: var(--plan-zone);
+  background: var(--plan-bar-outer);
 }
 
 @media (max-width: 600px) {
+  .punching-plan__svg[data-punching-plan] {
+    width: 560px;
+    max-width: none;
+  }
+
   .punching-plan__heading {
     align-items: flex-start;
     flex-direction: column;
@@ -169,6 +293,5 @@
 
   .punching-plan__legend {
     grid-template-columns: 1fr;
-    gap: 14px;
   }
 }
