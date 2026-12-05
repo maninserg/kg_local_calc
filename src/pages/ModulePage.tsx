@@ -20,6 +20,82 @@ type CompletedCalculation = {
   result: CalculationResult
 }
 
+function getVisibleFields(
+  module: CalculationModule,
+  values: Record<string, string>,
+) {
+  return module.fields.filter((field) => {
+    if (!field.visibleIf) return true
+    const expected = field.visibleIf.value
+    const actual = Number(values[field.visibleIf.fieldId])
+    return Array.isArray(expected)
+      ? expected.includes(actual)
+      : actual === expected
+  })
+}
+
+function evaluateCalculation(
+  module: CalculationModule,
+  values: Record<string, string>,
+  holeDrafts: PunchingHoleDraft[],
+) {
+  const errors: Record<string, string> = {}
+  const input: ModuleInput = {}
+
+  for (const field of getVisibleFields(module, values)) {
+    const raw = values[field.id]?.trim() ?? ''
+    const value = Number(raw.replace(',', '.'))
+
+    if (!raw || !Number.isFinite(value)) {
+      errors[field.id] = 'Введите числовое значение.'
+      continue
+    }
+    if (
+      field.type === 'select' &&
+      !field.options?.some((option) => option.value === value)
+    ) {
+      errors[field.id] = 'Выберите значение из списка.'
+      continue
+    }
+    if (field.min !== undefined && value < field.min) {
+      errors[field.id] = `Значение должно быть не меньше ${field.min}.`
+      continue
+    }
+    if (field.max !== undefined && value > field.max) {
+      errors[field.id] = `Значение должно быть не больше ${field.max}.`
+      continue
+    }
+    input[field.id] = value
+  }
+
+  if (module.id === 'slab-punching') {
+    const holeData = punchingHoleDraftsToInput(holeDrafts)
+    Object.assign(input, holeData.input)
+    Object.assign(errors, holeData.errors)
+  }
+
+  if (Object.keys(errors).length > 0) {
+    return { completed: null, errors, calculationError: '' }
+  }
+
+  try {
+    const completed: CompletedCalculation = {
+      input,
+      result: module.calculate(input),
+    }
+    return { completed, errors, calculationError: '' }
+  } catch (error) {
+    return {
+      completed: null,
+      errors,
+      calculationError:
+        error instanceof Error
+          ? error.message
+          : 'Не удалось выполнить расчёт. Проверьте исходные данные.',
+    }
+  }
+}
+
 function ModuleWorkspace({ module }: { module: CalculationModule }) {
   const initialValues = useMemo(
     () =>
@@ -29,120 +105,34 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     [module],
   )
   const [values, setValues] = useState<Record<string, string>>(initialValues)
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  const [completed, setCompleted] = useState<CompletedCalculation | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [holeDrafts, setHoleDrafts] = useState<PunchingHoleDraft[]>([])
-  const [calculationError, setCalculationError] = useState('')
   const isPunchingModule = module.id === 'slab-punching'
-  const visibleFields = module.fields.filter((field) => {
-    if (!field.visibleIf) return true
-    const expected = field.visibleIf.value
-    const actual = Number(values[field.visibleIf.fieldId])
-    return Array.isArray(expected)
-      ? expected.includes(actual)
-      : actual === expected
-  })
+  const visibleFields = getVisibleFields(module, values)
+  const { completed, errors, calculationError } = useMemo(
+    () => evaluateCalculation(module, values, holeDrafts),
+    [module, values, holeDrafts],
+  )
 
   const handleChange = (fieldId: string, value: string) => {
     setValues((current) => ({ ...current, [fieldId]: value }))
-    setErrors((current) => {
-      const next = { ...current }
-      delete next[fieldId]
-      return next
-    })
-    setCompleted(null)
     setExportError('')
-    setCalculationError('')
   }
 
   const handleHolesChange = (drafts: PunchingHoleDraft[]) => {
     setHoleDrafts(drafts)
-    setErrors((current) => Object.fromEntries(
-      Object.entries(current).filter(([key]) => !key.includes(':')),
-    ))
-    setCompleted(null)
     setExportError('')
-    setCalculationError('')
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    const nextErrors: Record<string, string> = {}
-    const parsed: ModuleInput = {}
-
-    for (const field of visibleFields) {
-      const raw = values[field.id]?.trim() ?? ''
-      const value = Number(raw.replace(',', '.'))
-
-      if (!raw || !Number.isFinite(value)) {
-        nextErrors[field.id] = 'Введите числовое значение.'
-        continue
-      }
-      if (
-        field.type === 'select' &&
-        !field.options?.some((option) => option.value === value)
-      ) {
-        nextErrors[field.id] = 'Выберите значение из списка.'
-        continue
-      }
-      if (field.min !== undefined && value < field.min) {
-        nextErrors[field.id] = `Значение должно быть не меньше ${field.min}.`
-        continue
-      }
-      if (field.max !== undefined && value > field.max) {
-        nextErrors[field.id] = `Значение должно быть не больше ${field.max}.`
-        continue
-      }
-      parsed[field.id] = value
-    }
-
-    if (isPunchingModule) {
-      const holeData = punchingHoleDraftsToInput(holeDrafts)
-      Object.assign(parsed, holeData.input)
-      Object.assign(nextErrors, holeData.errors)
-    }
-
-    setErrors(nextErrors)
-    if (Object.keys(nextErrors).length > 0) {
-      setCompleted(null)
-      return
-    }
-
-    try {
-      setCompleted({ input: parsed, result: module.calculate(parsed) })
-      setCalculationError('')
-    } catch (error) {
-      setCompleted(null)
-      setCalculationError(
-        error instanceof Error
-          ? error.message
-          : 'Не удалось выполнить расчёт. Проверьте исходные данные.',
-      )
-      return
-    }
-    setExportError('')
-
-    if (window.matchMedia('(max-width: 899px)').matches) {
-      window.requestAnimationFrame(() => {
-        document.getElementById('calculation-results')?.scrollIntoView({
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-            ? 'auto'
-            : 'smooth',
-          block: 'start',
-        })
-      })
-    }
   }
 
   const handleReset = () => {
     setValues(initialValues)
-    setErrors({})
-    setCompleted(null)
     setExportError('')
     setHoleDrafts([])
-    setCalculationError('')
   }
 
   const handlePdf = async () => {
@@ -182,7 +172,7 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
       <div className="workspace-grid">
         <section className="input-panel" aria-labelledby="input-title">
           <div className="panel-heading">
-            <p className="technical-label">Шаг 1</p>
+            <p className="technical-label">Автоматический пересчёт</p>
             <h2 id="input-title">Исходные данные</h2>
           </div>
 
@@ -265,9 +255,6 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
             )}
 
             <div className="form-actions">
-              <button className="button button--primary" type="submit">
-                Рассчитать
-              </button>
               <button
                 className="button button--text"
                 type="button"
@@ -288,7 +275,7 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
         >
           <div className="panel-heading panel-heading--results">
             <div>
-              <p className="technical-label">Шаг 2</p>
+              <p className="technical-label">Актуальный отчёт</p>
               <h2 id="results-title">Результаты</h2>
             </div>
             {completed && (
@@ -313,16 +300,16 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
           {!completed ? (
             <div className="empty-result">
               <FileText size={30} strokeWidth={1.4} aria-hidden="true" />
-              <h3>Здесь появится расчёт</h3>
+              <h3>Проверьте исходные данные</h3>
               <p>
-                Проверьте исходные данные и нажмите «Рассчитать». После этого
-                результат можно будет скачать в PDF.
+                Отчёт обновляется автоматически. Исправьте отмеченные поля —
+                расчёт появится здесь сразу после ввода корректных значений.
               </p>
             </div>
           ) : (
             <div className="result-content">
               <div className="result-summary">
-                <span className="result-status">Расчёт выполнен</span>
+                <span className="result-status">Обновлено автоматически</span>
                 <h3>{completed.result.title}</h3>
                 <p>{completed.result.summary}</p>
               </div>
