@@ -40,11 +40,33 @@ export type PunchingReinforcementDiagram = {
   rowOffsets: number[]
 }
 
+export type PunchingHole = {
+  id: string
+  shape: 'rectangle' | 'circle'
+  x: number
+  y: number
+  width?: number
+  height?: number
+  diameter?: number
+}
+
+export type PunchingHoleResult = PunchingHole & {
+  gap: number
+  influenceLimit: number
+  withinInfluence: boolean
+  accounted: boolean
+  excludedLength: number
+  outerExcludedLength?: number
+  status: string
+}
+
 export type PunchingPlanDiagram = {
   kind: 'punching-plan'
   h0: number
+  slabThickness: number
   csw?: number
   reinforcement?: PunchingReinforcementDiagram
+  holes?: PunchingHoleResult[]
 } & (
   | {
       shape: 'rectangle'
