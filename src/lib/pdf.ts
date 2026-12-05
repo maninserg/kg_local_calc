@@ -6,6 +6,7 @@ import type {
   CalculationResult,
   ModuleInput,
 } from '../modules/types'
+import { drawPunchingHoleSectionPdf } from './punching-holes-pdf'
 import { drawPunchingPlanPdf } from './punching-plan-pdf'
 
 type FontFiles = { regular: string; bold: string }
@@ -153,6 +154,23 @@ export async function downloadCalculationPdf(
     writeLine('Схема в плане', { size: 12, bold: true, gap: 7 })
     y = drawPunchingPlanPdf(pdf, result.diagram, margin, y, width)
     y += 6
+    if (result.diagram.holes?.length) {
+      y = drawPunchingHoleSectionPdf(
+        pdf,
+        result.diagram,
+        margin,
+        y,
+        width,
+        (required, currentY) => {
+          if (currentY + required > 278) {
+            pdf.addPage()
+            return 20
+          }
+          return currentY
+        },
+      )
+      y += 6
+    }
   }
 
   for (const item of result.items) {
