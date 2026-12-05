@@ -26,11 +26,11 @@ export default function App() {
         Перейти к содержимому
       </button>
       <header className="site-header">
-        <Link to="/" className="brand" aria-label="Железобетон — на главную">
+        <Link to="/" className="brand" aria-label="Железобетон - локальные расчеты, на главную">
           <AppMark />
           <span className="brand__name">Железобетон</span>
           <span className="brand__divider" aria-hidden="true" />
-          <span className="brand__descriptor">Локальные расчёты</span>
+          <span className="brand__descriptor">локальные расчеты</span>
         </Link>
         <div className="site-header__meta">
           <span>СП 63.13330.2018</span>
