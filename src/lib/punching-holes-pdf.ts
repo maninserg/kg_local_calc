@@ -126,11 +126,21 @@ export function drawPunchingHoleSectionPdf(
     y: originY + worldY * scale,
   })
 
+  const axisLeft = toPdf(minimumX, 0).x - 3
+  const axisRight = toPdf(maximumX, 0).x + 3
+  const axisTop = toPdf(0, minimumY).y - 3
+  const axisBottom = toPdf(0, maximumY).y + 3
+
   setDrawColor(pdf, PUNCHING_PLAN_COLORS.axis)
   pdf.setLineWidth(0.2)
   pdf.setLineDashPattern([1, 1.5], 0)
-  pdf.line(originX - 7, originY, originX + 7, originY)
-  pdf.line(originX, originY - 7, originX, originY + 7)
+  pdf.line(axisLeft, originY, axisRight, originY)
+  pdf.line(originX, axisTop, originX, axisBottom)
+  setTextColor(pdf, PUNCHING_PLAN_COLORS.dimension)
+  pdf.setFont('DejaVuSans', 'normal')
+  pdf.setFontSize(7)
+  pdf.text('X', axisRight + 2, originY + 1.5)
+  pdf.text('Y', originX - 1, axisTop - 1.5)
 
   if (analysis.outer) {
     for (const part of analysis.outer.parts) {

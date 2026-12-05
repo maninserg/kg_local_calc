@@ -50,6 +50,10 @@ export function PunchingHoleSection({ diagram }: { diagram: PunchingPlanDiagram 
     x: originX + x * scale,
     y: originY + y * scale,
   })
+  const axisLeft = point(minimumX, 0).x - 12
+  const axisRight = point(maximumX, 0).x + 12
+  const axisTop = point(0, minimumY).y - 12
+  const axisBottom = point(0, maximumY).y + 12
   const pathInView = (part: PunchingContourPart) => {
     if (part.kind === 'line') {
       const first = point(part.x1, part.y1)
@@ -132,8 +136,8 @@ export function PunchingHoleSection({ diagram }: { diagram: PunchingPlanDiagram 
           <rect className="punching-holes__grid" x="4" y="4" width="752" height="344" fill="url(#punching-holes-grid)" />
           <text className="punching-holes__sheet-title" x="20" y="25">РАСЧЁТНОЕ СЕЧЕНИЕ · РАЗМЕРЫ В ММ</text>
 
-          <line className="punching-holes__axis" x1={originX - 35} x2={originX + 35} y1={originY} y2={originY} />
-          <line className="punching-holes__axis" x1={originX} x2={originX} y1={originY - 35} y2={originY + 35} />
+          <line className="punching-holes__axis" x1={axisLeft} x2={axisRight} y1={originY} y2={originY} />
+          <line className="punching-holes__axis" x1={originX} x2={originX} y1={axisTop} y2={axisBottom} />
 
           {analysis.outer && (
             <g data-contour="outer">
@@ -213,6 +217,11 @@ export function PunchingHoleSection({ diagram }: { diagram: PunchingPlanDiagram 
               </g>
             )
           })}
+
+          <g aria-hidden="true">
+            <text className="punching-holes__axis-label" x={axisRight + 6} y={originY + 4}>X</text>
+            <text className="punching-holes__axis-label" x={originX - 3} y={axisTop - 6}>Y</text>
+          </g>
 
           {analysis.hasAccountedHoles && (
             <g aria-hidden="true">

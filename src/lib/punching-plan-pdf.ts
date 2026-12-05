@@ -155,6 +155,19 @@ export function drawPunchingPlanPdf(
     centerX,
     centerY + (geometry.maxHeight * scale) / 2 + 4,
   )
+  setTextColor(pdf, PUNCHING_PLAN_COLORS.dimension)
+  pdf.setFont('DejaVuSans', 'normal')
+  pdf.setFontSize(7)
+  pdf.text(
+    'X',
+    centerX + (geometry.maxWidth * scale) / 2 + 7,
+    centerY + 1.5,
+  )
+  pdf.text(
+    'Y',
+    centerX - 1,
+    centerY - (geometry.maxHeight * scale) / 2 - 7,
+  )
 
   if (diagram.shape === 'wall-end') {
     const columnLeft = centerX - (geometry.column.width * scale) / 2
