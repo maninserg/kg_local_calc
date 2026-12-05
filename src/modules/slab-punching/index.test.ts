@@ -8,6 +8,7 @@ import { calculateSlabPunching, slabPunchingModule } from './index'
 const baseInput = {
   concrete: 1.05,
   gammaB: 1,
+  slabThickness: 200,
   h0x: 180,
   h0y: 170,
   columnShape: 0,
@@ -193,6 +194,8 @@ describe('расчёт внутренней круглой площадки на
       shape: 'circle',
       diameter: 400,
       h0: 175,
+      slabThickness: 200,
+      holes: [],
       csw: undefined,
     })
   })
@@ -286,6 +289,8 @@ describe('расчёт торца пилона-стены на продавли�
       shape: 'wall-end',
       wallThickness: 250,
       h0: 175,
+      slabThickness: 200,
+      holes: [],
       csw: undefined,
     })
 
