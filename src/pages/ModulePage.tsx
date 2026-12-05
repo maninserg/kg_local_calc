@@ -2,6 +2,10 @@ import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Download, FileText, RotateCcw } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { PunchingHoleSection } from '../components/PunchingHoleSection'
+import { PunchingHolesEditor } from '../components/PunchingHolesEditor'
+import { punchingHoleDraftsToInput } from '../lib/punching-hole-drafts'
+import type { PunchingHoleDraft } from '../lib/punching-hole-drafts'
 import { PunchingPlan } from '../components/PunchingPlan'
 import { downloadCalculationPdf } from '../lib/pdf'
 import { getModuleById } from '../modules/registry'
@@ -29,6 +33,9 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
   const [completed, setCompleted] = useState<CompletedCalculation | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
+  const [holeDrafts, setHoleDrafts] = useState<PunchingHoleDraft[]>([])
+  const [calculationError, setCalculationError] = useState('')
+  const isPunchingModule = module.id === 'slab-punching'
   const visibleFields = module.fields.filter((field) => {
     if (!field.visibleIf) return true
     const expected = field.visibleIf.value
@@ -47,6 +54,17 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     })
     setCompleted(null)
     setExportError('')
+    setCalculationError('')
+  }
+
+  const handleHolesChange = (drafts: PunchingHoleDraft[]) => {
+    setHoleDrafts(drafts)
+    setErrors((current) => Object.fromEntries(
+      Object.entries(current).filter(([key]) => !key.includes(':')),
+    ))
+    setCompleted(null)
+    setExportError('')
+    setCalculationError('')
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -80,13 +98,30 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
       parsed[field.id] = value
     }
 
+    if (isPunchingModule) {
+      const holeData = punchingHoleDraftsToInput(holeDrafts)
+      Object.assign(parsed, holeData.input)
+      Object.assign(nextErrors, holeData.errors)
+    }
+
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length > 0) {
       setCompleted(null)
       return
     }
 
-    setCompleted({ input: parsed, result: module.calculate(parsed) })
+    try {
+      setCompleted({ input: parsed, result: module.calculate(parsed) })
+      setCalculationError('')
+    } catch (error) {
+      setCompleted(null)
+      setCalculationError(
+        error instanceof Error
+          ? error.message
+          : 'Не удалось выполнить расчёт. Проверьте исходные данные.',
+      )
+      return
+    }
     setExportError('')
 
     if (window.matchMedia('(max-width: 899px)').matches) {
@@ -106,6 +141,8 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     setErrors({})
     setCompleted(null)
     setExportError('')
+    setHoleDrafts([])
+    setCalculationError('')
   }
 
   const handlePdf = async () => {
@@ -213,6 +250,20 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
               })}
             </div>
 
+            {isPunchingModule && (
+              <PunchingHolesEditor
+                drafts={holeDrafts}
+                errors={errors}
+                onChange={handleHolesChange}
+              />
+            )}
+
+            {calculationError && (
+              <p className="calculation-error" role="alert">
+                {calculationError}
+              </p>
+            )}
+
             <div className="form-actions">
               <button className="button button--primary" type="submit">
                 Рассчитать
@@ -277,7 +328,10 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
               </div>
 
               {completed.result.diagram?.kind === 'punching-plan' && (
-                <PunchingPlan diagram={completed.result.diagram} />
+                <>
+                  <PunchingPlan diagram={completed.result.diagram} />
+                  <PunchingHoleSection diagram={completed.result.diagram} />
+                </>
               )}
 
               <dl className="result-list">
