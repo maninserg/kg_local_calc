@@ -17,7 +17,7 @@ export type ModuleField = {
   hint?: string
   visibleIf?: {
     fieldId: string
-    value: number
+    value: number | number[]
   }
 }
 
@@ -29,10 +29,22 @@ export type ResultItem = {
   formula?: string
 }
 
+export type PunchingReinforcementDiagram = {
+  diameter: number
+  barArea: number
+  asw: number
+  accountedRows: number
+  firstOffset: number
+  radialSpacing: number
+  tangentialSpacing: number
+  rowOffsets: number[]
+}
+
 export type PunchingPlanDiagram = {
   kind: 'punching-plan'
   h0: number
   csw?: number
+  reinforcement?: PunchingReinforcementDiagram
 } & (
   | {
       shape: 'rectangle'

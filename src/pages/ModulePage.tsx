@@ -29,11 +29,14 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
   const [completed, setCompleted] = useState<CompletedCalculation | null>(null)
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
-  const visibleFields = module.fields.filter(
-    (field) =>
-      !field.visibleIf ||
-      Number(values[field.visibleIf.fieldId]) === field.visibleIf.value,
-  )
+  const visibleFields = module.fields.filter((field) => {
+    if (!field.visibleIf) return true
+    const expected = field.visibleIf.value
+    const actual = Number(values[field.visibleIf.fieldId])
+    return Array.isArray(expected)
+      ? expected.includes(actual)
+      : actual === expected
+  })
 
   const handleChange = (fieldId: string, value: string) => {
     setValues((current) => ({ ...current, [fieldId]: value }))
