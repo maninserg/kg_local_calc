@@ -1,0 +1,328 @@
+.punching-holes {
+  border-top: 1px solid var(--line-structural);
+  border-bottom: 1px solid var(--line-structural);
+  padding: 30px 0 28px;
+}
+
+.punching-holes__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.punching-holes__heading h4 {
+  margin-top: 6px;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+
+.punching-holes__heading > span {
+  flex: 0 0 auto;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.punching-holes__canvas {
+  margin-top: 20px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.punching-holes__canvas:focus-visible {
+  outline-offset: 2px;
+}
+
+.punching-holes__svg {
+  display: block;
+  width: 100%;
+  min-width: 620px;
+  height: auto;
+}
+
+.punching-holes__sheet {
+  fill: var(--holes-background);
+  stroke: var(--holes-frame);
+  stroke-width: 0.7;
+}
+
+.punching-holes__grid {
+  stroke: none;
+}
+
+.punching-holes__grid-line {
+  fill: none;
+  stroke: var(--holes-grid);
+  stroke-width: 0.6;
+}
+
+.punching-holes__sheet-title,
+.punching-holes__axis-label,
+.punching-holes__centroid-label {
+  fill: var(--holes-dimension);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  paint-order: stroke fill;
+  stroke: var(--holes-background);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.punching-holes__axis {
+  stroke: var(--holes-axis);
+  stroke-dasharray: 4 4;
+  stroke-width: 0.8;
+}
+
+.punching-holes__column {
+  fill: var(--holes-column);
+  stroke: var(--holes-column);
+  stroke-width: 1.2;
+}
+
+.punching-holes__main-part,
+.punching-holes__outer-part {
+  fill: none;
+  stroke-linecap: butt;
+  stroke-linejoin: miter;
+}
+
+.punching-holes__main-part--active {
+  stroke: var(--holes-main);
+  stroke-width: 3;
+}
+
+.punching-holes__main-part--excluded {
+  stroke: var(--holes-excluded);
+  stroke-dasharray: 7 5;
+  stroke-width: 3.2;
+}
+
+.punching-holes__outer-part {
+  stroke: var(--holes-outer);
+  stroke-dasharray: 7 4;
+  stroke-width: 1.4;
+}
+
+.punching-holes__outer-part--excluded {
+  stroke: var(--holes-excluded);
+  stroke-dasharray: 2 4;
+  stroke-width: 2;
+}
+
+.punching-holes__tangent {
+  stroke: var(--holes-excluded);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.1;
+}
+
+.punching-hole__shape {
+  fill: url(#punching-holes-hatch);
+  stroke: var(--holes-dimension);
+  stroke-width: 1.4;
+}
+
+.punching-hole--accounted .punching-hole__shape {
+  stroke: var(--holes-excluded);
+  stroke-width: 2;
+}
+
+.punching-holes__hatch-background {
+  fill: var(--holes-background);
+}
+
+.punching-holes__hatch-line {
+  stroke: var(--holes-zone-fill);
+  stroke-width: 3;
+}
+
+.punching-hole__number {
+  fill: var(--holes-column);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  paint-order: stroke fill;
+  stroke: var(--holes-background);
+  stroke-width: 4px;
+}
+
+.punching-holes__centroid {
+  fill: var(--holes-background);
+  stroke: var(--holes-main);
+  stroke-width: 1.5;
+}
+
+.punching-holes__legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.punching-holes__legend li {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.holes-swatch {
+  width: 20px;
+  height: 0;
+  flex: 0 0 auto;
+  border-top: 2px solid var(--holes-main);
+}
+
+.holes-swatch--excluded {
+  border-top: 3px dashed var(--holes-excluded);
+}
+
+.holes-swatch--outer {
+  border-top: 2px dashed var(--holes-outer);
+}
+
+.holes-swatch--hole {
+  height: 10px;
+  border: 1px solid var(--holes-excluded);
+  background: var(--holes-zone-fill);
+}
+
+.punching-holes__table-wrap {
+  margin-top: 24px;
+}
+
+.punching-holes__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.punching-holes__table caption {
+  margin-bottom: 10px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.punching-holes__table th,
+.punching-holes__table td {
+  border-top: 1px solid var(--line-soft);
+  padding: 10px 7px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+
+.punching-holes__table th {
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.punching-holes__table th:first-child,
+.punching-holes__table td:first-child {
+  width: 9%;
+  padding-left: 0;
+}
+
+.punching-holes__table th:nth-child(2) {
+  width: 22%;
+}
+
+.punching-holes__table th:nth-child(3),
+.punching-holes__table th:nth-child(4) {
+  width: 9%;
+}
+
+.punching-holes__table th:nth-child(5) {
+  width: 11%;
+}
+
+.punching-holes__table th:nth-child(6),
+.punching-holes__table th:nth-child(7) {
+  width: 10%;
+}
+
+.hole-status {
+  font-family: var(--font-ui);
+}
+
+.hole-status--yes {
+  color: var(--holes-main);
+}
+
+.punching-holes__note {
+  max-width: 70ch;
+  margin-top: 16px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 600px) {
+  .punching-holes__heading {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .punching-holes__legend {
+    grid-template-columns: 1fr;
+  }
+
+  .punching-holes__table thead {
+    display: none;
+  }
+
+  .punching-holes__table caption {
+    display: block;
+    width: 100%;
+  }
+
+  .punching-holes__table,
+  .punching-holes__table tbody,
+  .punching-holes__table tr,
+  .punching-holes__table td {
+    display: block;
+    width: 100%;
+  }
+
+  .punching-holes__table tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-top: 1px solid var(--line-structural);
+    padding: 12px 0;
+  }
+
+  .punching-holes__table td,
+  .punching-holes__table td:first-child {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr;
+    gap: 3px;
+    border: 0;
+    padding: 7px 8px;
+  }
+
+  .punching-holes__table td::before {
+    color: var(--text-secondary);
+    content: attr(data-label);
+    font-family: var(--font-ui);
+    font-size: 9px;
+    text-transform: uppercase;
+  }
+
+  .punching-holes__table td:nth-child(2),
+  .punching-holes__table td:last-child {
+    grid-column: 1 / -1;
+  }
+}
