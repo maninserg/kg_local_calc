@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { getPunchingPlanGeometry } from '../../lib/punching-plan'
+import {
+  getPunchingPlanGeometry,
+  getPunchingReinforcementBars,
+} from '../../lib/punching-plan'
 import { calculateSlabPunching, slabPunchingModule } from './index'
 
 const baseInput = {
@@ -330,9 +333,192 @@ describe('расчёт торца пилона-стены на продавли�
     })
 
     const geometry = getPunchingPlanGeometry(result.diagram!)
+    expect(geometry.accounted).toMatchObject({ width: 600, height: 600 })
     expect(geometry.zone).toMatchObject({ width: 850, height: 850 })
     expect(geometry.outer).toMatchObject({ width: 1025, height: 1025 })
     expect(geometry.maxWidth).toBe(1025)
     expect(geometry.maxHeight).toBe(1025)
+  })
+})
+
+
+describe('автоматический подбор поперечной арматуры', () => {
+  it('не назначает арматуру, если проверки бетона проходят', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      transverseReinforcement: 2,
+    })
+
+    expect(result.summary).toContain('подбор не требуется')
+    expect(result.diagram?.reinforcement).toBeUndefined()
+    expect(result.diagram?.csw).toBeUndefined()
+    expect(numericValue(result, 'ηΣ,0')).toBeCloseTo(
+      numericValue(result, 'ηΣ'),
+      6,
+    )
+    expect(numericValue(result, 'Fult')).toBeCloseTo(
+      numericValue(result, 'Fb,ult'),
+      6,
+    )
+  })
+
+  it('подбирает диаметр, ряды, шаги и зону для прямоугольной площадки', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      force: 70,
+      transverseReinforcement: 2,
+    })
+    const reinforcement = result.diagram?.reinforcement
+
+    expect(result.summary).toContain('Подобрана арматура')
+    expect(reinforcement).toBeDefined()
+    expect(reinforcement!.diameter).toBeGreaterThanOrEqual(6)
+    expect(reinforcement!.accountedRows).toBeGreaterThanOrEqual(1)
+    expect(reinforcement!.asw).toBeCloseTo(
+      reinforcement!.accountedRows * reinforcement!.barArea,
+      8,
+    )
+    expect(reinforcement!.firstOffset).toBeGreaterThanOrEqual(175 / 3)
+    expect(reinforcement!.firstOffset).toBeLessThanOrEqual(175 / 2)
+    expect(reinforcement!.radialSpacing).toBeLessThanOrEqual(175 / 3)
+    expect(reinforcement!.tangentialSpacing).toBeLessThanOrEqual(575 / 4)
+    expect(reinforcement!.rowOffsets.at(-1)!).toBeLessThanOrEqual(
+      result.diagram!.csw!,
+    )
+    expect(result.diagram!.csw!).toBeGreaterThanOrEqual(1.5 * 175)
+    expect(getPunchingPlanGeometry(result.diagram!).accounted).toMatchObject({
+      width: 750,
+      height: 750,
+    })
+    expect(numericValue(result, 'ηΣ')).toBeLessThanOrEqual(1)
+    expect(numericValue(result, 'ηout')).toBeLessThanOrEqual(1)
+    expect(numericValue(result, 'Fsw,ult,расч')).toBeGreaterThanOrEqual(
+      0.25 * numericValue(result, 'Fb,ult'),
+    )
+  })
+
+  it('учитывает совместное действие силы и двух моментов при подборе', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      force: 55,
+      momentX: 3,
+      momentY: 2,
+      transverseReinforcement: 2,
+    })
+
+    expect(result.diagram?.reinforcement).toBeDefined()
+    expect(numericValue(result, 'ηΣ')).toBeLessThanOrEqual(1)
+    expect(numericValue(result, 'ηM')).toBeLessThanOrEqual(
+      numericValue(result, '0,5ηF'),
+    )
+    expect(numericValue(result, 'qsw')).toBeGreaterThanOrEqual(
+      numericValue(result, 'qsw,req'),
+    )
+  })
+
+  it('подбирает арматуру и координаты стержней для круглой площадки', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      columnShape: 1,
+      force: 60,
+      transverseReinforcement: 2,
+    })
+    const reinforcement = result.diagram?.reinforcement
+
+    expect(result.summary).toContain('Подобрана арматура')
+    expect(reinforcement).toBeDefined()
+    expect(numericValue(result, 'ηΣ')).toBeLessThanOrEqual(1)
+    expect(numericValue(result, 'ηout')).toBeLessThanOrEqual(1)
+    expect(getPunchingPlanGeometry(result.diagram!).accounted).toMatchObject({
+      width: 750,
+      height: 750,
+    })
+
+    const bars = getPunchingReinforcementBars(result.diagram!)
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) {
+      const expectedRadius =
+        400 / 2 + reinforcement!.rowOffsets[bar.row]
+      expect(Math.hypot(bar.x, bar.y)).toBeCloseTo(expectedRadius, 8)
+      expect(bar.accounted).toBe(
+        reinforcement!.rowOffsets[bar.row] <= 175,
+      )
+    }
+  })
+
+  it('подбирает арматуру для открытого контура торца стены', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      columnShape: 2,
+      transverseReinforcement: 2,
+    })
+    const reinforcement = result.diagram?.reinforcement
+
+    expect(result.summary).toContain('Подобрана арматура')
+    expect(reinforcement).toBeDefined()
+    expect(numericValue(result, 'ηΣ')).toBeLessThanOrEqual(1)
+    expect(numericValue(result, 'ηout')).toBeLessThanOrEqual(1)
+
+    const bars = getPunchingReinforcementBars(result.diagram!)
+    expect(getPunchingPlanGeometry(result.diagram!).accounted).toMatchObject({
+      width: 600,
+      height: 600,
+    })
+    expect(new Set(bars.map((bar) => bar.row))).toEqual(
+      new Set(reinforcement!.rowOffsets.map((_, index) => index)),
+    )
+    expect(bars.some((bar) => !bar.accounted)).toBe(true)
+  })
+
+  it('сообщает, если предельный вклад арматуры не обеспечивает прочность', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      force: 90,
+      transverseReinforcement: 2,
+    })
+
+    expect(result.diagram?.reinforcement).toBeUndefined()
+    expect(result.summary).toContain('Автоматический подбор не выполнен')
+    expect(result.summary).toContain('предельно допустимый вклад')
+    expect(result.notes?.join(' ')).toContain('необходимо изменить')
+  })
+
+  it('размещает стержни на всех рядах прямоугольного контура с заданным шагом', () => {
+    const result = calculateSlabPunching({
+      ...baseInput,
+      force: 70,
+      transverseReinforcement: 2,
+    })
+    const reinforcement = result.diagram!.reinforcement!
+    const bars = getPunchingReinforcementBars(result.diagram!)
+
+    for (let row = 0; row < reinforcement.rowOffsets.length; row += 1) {
+      const rowBars = bars.filter((bar) => bar.row === row)
+      const offset = reinforcement.rowOffsets[row]
+      expect(rowBars.length).toBeGreaterThanOrEqual(12)
+      expect(
+        rowBars.every(
+          (bar) =>
+            Math.abs(Math.abs(bar.x) - (200 + offset)) < 1e-8 ||
+            Math.abs(Math.abs(bar.y) - (200 + offset)) < 1e-8,
+        ),
+      ).toBe(true)
+      expect(rowBars.every((bar) => bar.accounted === (offset <= 175))).toBe(
+        true,
+      )
+    }
+  })
+
+  it('показывает класс арматуры в автоматическом и ручном режимах', () => {
+    const mode = slabPunchingModule.fields.find(
+      (field) => field.id === 'transverseReinforcement',
+    )
+    const reinforcementClass = slabPunchingModule.fields.find(
+      (field) => field.id === 'rsw',
+    )
+
+    expect(mode?.defaultValue).toBe(2)
+    expect(mode?.options?.[0].value).toBe(2)
+    expect(reinforcementClass?.visibleIf?.value).toEqual([1, 2])
   })
 })
