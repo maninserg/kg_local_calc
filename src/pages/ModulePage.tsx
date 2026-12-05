@@ -2,16 +2,25 @@ import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ArrowLeft, Download, FileText, RotateCcw } from 'lucide-react'
 import { Link, useParams } from 'react-router'
+import { FloorTypesEditor } from '../components/FloorTypesEditor'
+import { LoadCollectionTables } from '../components/LoadCollectionTables'
 import { PunchingHoleSection } from '../components/PunchingHoleSection'
 import { PunchingHolesEditor } from '../components/PunchingHolesEditor'
 import { punchingHoleDraftsToInput } from '../lib/punching-hole-drafts'
 import type { PunchingHoleDraft } from '../lib/punching-hole-drafts'
 import { PunchingPlan } from '../components/PunchingPlan'
 import { downloadCalculationPdf } from '../lib/pdf'
+import {
+  createDefaultFloorDrafts,
+  DEFAULT_ACTIVE_FLOOR_ID,
+  floorDraftsToInput,
+} from '../lib/floor-drafts'
+import type { FloorTypeDraft } from '../lib/floor-drafts'
 import { getModuleById } from '../modules/registry'
 import type {
   CalculationModule,
   CalculationResult,
+  ModuleCalculationContext,
   ModuleInput,
 } from '../modules/types'
 
@@ -38,9 +47,12 @@ function evaluateCalculation(
   module: CalculationModule,
   values: Record<string, string>,
   holeDrafts: PunchingHoleDraft[],
+  floorDrafts: FloorTypeDraft[],
+  activeFloorId: string,
 ) {
   const errors: Record<string, string> = {}
   const input: ModuleInput = {}
+  const calculationContext: ModuleCalculationContext = {}
 
   for (const field of getVisibleFields(module, values)) {
     const raw = values[field.id]?.trim() ?? ''
@@ -74,6 +86,16 @@ function evaluateCalculation(
     Object.assign(errors, holeData.errors)
   }
 
+  if (module.id === 'load-collection') {
+    const floorData = floorDraftsToInput(floorDrafts)
+    Object.assign(errors, floorData.errors)
+    calculationContext.floors = floorData.floors
+    calculationContext.activeFloorId = activeFloorId
+    if (!floorData.floors.some((floor) => floor.id === activeFloorId)) {
+      errors['floors:active'] = 'Выберите тип пола для расчёта.'
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     return { completed: null, errors, calculationError: '' }
   }
@@ -81,7 +103,9 @@ function evaluateCalculation(
   try {
     const completed: CompletedCalculation = {
       input,
-      result: module.calculate(input),
+      result: module.calculateWithContext
+        ? module.calculateWithContext(input, calculationContext)
+        : module.calculate(input),
     }
     return { completed, errors, calculationError: '' }
   } catch (error) {
@@ -108,11 +132,14 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
   const [holeDrafts, setHoleDrafts] = useState<PunchingHoleDraft[]>([])
+  const [floorDrafts, setFloorDrafts] = useState<FloorTypeDraft[]>(createDefaultFloorDrafts)
+  const [activeFloorId, setActiveFloorId] = useState(DEFAULT_ACTIVE_FLOOR_ID)
   const isPunchingModule = module.id === 'slab-punching'
+  const isLoadCollectionModule = module.id === 'load-collection'
   const visibleFields = getVisibleFields(module, values)
   const { completed, errors, calculationError } = useMemo(
-    () => evaluateCalculation(module, values, holeDrafts),
-    [module, values, holeDrafts],
+    () => evaluateCalculation(module, values, holeDrafts, floorDrafts, activeFloorId),
+    [module, values, holeDrafts, floorDrafts, activeFloorId],
   )
 
   const handleChange = (fieldId: string, value: string) => {
@@ -125,6 +152,16 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     setExportError('')
   }
 
+  const handleFloorsChange = (drafts: FloorTypeDraft[]) => {
+    setFloorDrafts(drafts)
+    setExportError('')
+  }
+
+  const handleActiveFloorChange = (id: string) => {
+    setActiveFloorId(id)
+    setExportError('')
+  }
+
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
   }
@@ -133,6 +170,8 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
     setValues(initialValues)
     setExportError('')
     setHoleDrafts([])
+    setFloorDrafts(createDefaultFloorDrafts())
+    setActiveFloorId(DEFAULT_ACTIVE_FLOOR_ID)
   }
 
   const handlePdf = async () => {
@@ -248,6 +287,16 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
               />
             )}
 
+            {isLoadCollectionModule && (
+              <FloorTypesEditor
+                drafts={floorDrafts}
+                activeFloorId={activeFloorId}
+                errors={errors}
+                onChange={handleFloorsChange}
+                onActiveChange={handleActiveFloorChange}
+              />
+            )}
+
             {calculationError && (
               <p className="calculation-error" role="alert">
                 {calculationError}
@@ -319,6 +368,10 @@ function ModuleWorkspace({ module }: { module: CalculationModule }) {
                   <PunchingPlan diagram={completed.result.diagram} />
                   <PunchingHoleSection diagram={completed.result.diagram} />
                 </>
+              )}
+
+              {completed.result.loadReport && (
+                <LoadCollectionTables report={completed.result.loadReport} />
               )}
 
               <dl className="result-list">

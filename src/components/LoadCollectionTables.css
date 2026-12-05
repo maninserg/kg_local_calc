@@ -1,0 +1,219 @@
+.load-report {
+  margin-top: 28px;
+  border-top: 1px solid var(--line-structural);
+  padding-top: 26px;
+}
+
+.load-report__heading h4 {
+  margin-top: 7px;
+  font-size: 22px;
+  letter-spacing: -0.03em;
+}
+
+.load-report__heading > p:last-child {
+  margin-top: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.load-report__scroll-hint {
+  display: none;
+}
+
+.load-report__live {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+  border-top: 1px solid var(--line-soft);
+  border-left: 1px solid var(--line-soft);
+}
+
+.load-report__live > div {
+  border-right: 1px solid var(--line-soft);
+  border-bottom: 1px solid var(--line-soft);
+  padding: 12px;
+}
+
+.load-report__live dt {
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 10px;
+}
+
+.load-report__live dd {
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.load-table {
+  margin-top: 30px;
+}
+
+.load-table__scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  outline-offset: 3px;
+}
+
+.load-table table {
+  width: 100%;
+  min-width: 520px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-family: var(--font-ui);
+  font-size: 11px;
+}
+
+.load-table caption {
+  border-top: 1px solid var(--line-structural);
+  border-bottom: 1px solid var(--line-structural);
+  padding: 12px 0;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.load-table caption span {
+  display: inline-block;
+  width: 40px;
+  color: var(--text-secondary);
+  font-family: var(--font-ui);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.load-table th,
+.load-table td {
+  border-bottom: 1px solid var(--line-soft);
+  padding: 11px 8px;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.load-table th:first-child,
+.load-table td:first-child {
+  padding-left: 0;
+}
+
+.load-table th:last-child,
+.load-table td:last-child {
+  padding-right: 0;
+}
+
+.load-table thead th {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 500;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.load-table thead th:first-child {
+  width: 48%;
+  text-align: left;
+}
+
+.load-table thead th:nth-child(2),
+.load-table thead th:nth-child(4) {
+  width: 21%;
+}
+
+.load-table thead th:nth-child(3) {
+  width: 10%;
+}
+
+.load-table thead span {
+  font-size: 8px;
+  text-transform: none;
+}
+
+.load-table tbody th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.load-table tbody td,
+.load-table tfoot td {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.load-table tbody td:last-child {
+  font-weight: 700;
+}
+
+.load-table__empty {
+  color: var(--text-secondary);
+  text-align: left !important;
+  font-weight: 400;
+}
+
+.load-table tfoot th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.load-table tfoot tr:first-child th,
+.load-table tfoot tr:first-child td {
+  border-bottom-color: var(--line-structural);
+  font-weight: 700;
+}
+
+.load-table tfoot tr:last-child th {
+  color: var(--text-secondary);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.load-report__grand-total {
+  width: 100%;
+  margin-top: 34px;
+  border-top: 2px solid var(--text-primary);
+  border-bottom: 2px solid var(--text-primary);
+  border-collapse: collapse;
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+.load-report__grand-total caption {
+  padding: 14px 0 10px;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.load-report__grand-total th,
+.load-report__grand-total td {
+  border-top: 1px solid var(--line-soft);
+  padding: 10px 0;
+}
+
+.load-report__grand-total th {
+  text-align: left;
+  font-weight: 500;
+}
+
+.load-report__grand-total td {
+  text-align: right;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .load-report__scroll-hint {
+    display: block;
+    margin-top: 16px;
+    color: var(--text-secondary);
+    font-family: var(--font-ui);
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  .load-report__live {
+    grid-template-columns: 1fr;
+  }
+}

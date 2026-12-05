@@ -83,6 +83,61 @@ export type PunchingPlanDiagram = {
     }
 )
 
+export type FloorLayerInput = {
+  id: string
+  name: string
+  thickness: number
+  density: number
+  gamma: number
+}
+
+export type FloorTypeInput = {
+  id: string
+  name: string
+  layers: FloorLayerInput[]
+}
+
+export type ModuleCalculationContext = {
+  floors?: FloorTypeInput[]
+  activeFloorId?: string
+}
+
+export type LoadGroupId = 'permanent' | 'long-term' | 'short-term'
+
+export type LoadTableRow = {
+  id: string
+  name: string
+  normative: number
+  gamma: number
+  design: number
+}
+
+export type LoadTable = {
+  id: LoadGroupId
+  title: string
+  rows: LoadTableRow[]
+  totalNormative: number
+  totalDesign: number
+  averageGamma: number | null
+}
+
+export type LoadCollectionReport = {
+  activeFloorId: string
+  activeFloorName: string
+  occupancyLabel: string
+  fullLiveLoad: number
+  longLiveLoad: number
+  shortLiveLoad: number
+  liveGamma: number
+  floorTypes: Array<FloorTypeInput & {
+    layers: Array<FloorLayerInput & { normative: number; design: number }>
+  }>
+  tables: LoadTable[]
+  totalNormative: number
+  totalDesign: number
+  averageGamma: number | null
+}
+
 export type ResultDiagram = PunchingPlanDiagram
 
 export type CalculationResult = {
@@ -91,6 +146,7 @@ export type CalculationResult = {
   items: ResultItem[]
   notes?: string[]
   diagram?: ResultDiagram
+  loadReport?: LoadCollectionReport
 }
 
 export type ModuleInput = Record<string, number>
@@ -104,4 +160,8 @@ export type CalculationModule = {
   basis: string
   fields: ModuleField[]
   calculate: (input: ModuleInput) => CalculationResult
+  calculateWithContext?: (
+    input: ModuleInput,
+    context: ModuleCalculationContext,
+  ) => CalculationResult
 }

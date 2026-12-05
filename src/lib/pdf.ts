@@ -8,6 +8,7 @@ import type {
 } from '../modules/types'
 import { drawPunchingHoleSectionPdf } from './punching-holes-pdf'
 import { drawPunchingPlanPdf } from './punching-plan-pdf'
+import { drawLoadCollectionPdf } from './load-collection-pdf'
 
 type FontFiles = { regular: string; bold: string }
 
@@ -173,7 +174,26 @@ export async function downloadCalculationPdf(
     }
   }
 
-  for (const item of result.items) {
+  if (result.loadReport) {
+    ensureSpace(90)
+    y = drawLoadCollectionPdf(
+      pdf,
+      result.loadReport,
+      margin,
+      y,
+      width,
+      (required, currentY) => {
+        if (currentY + required > 278) {
+          pdf.addPage()
+          return 20
+        }
+        return currentY
+      },
+    )
+    y += 6
+  }
+
+  for (const item of result.loadReport ? [] : result.items) {
     pdf.setFont('DejaVuSans', 'normal')
     pdf.setFontSize(10)
     const labelLines = pdf.splitTextToSize(item.label, width) as string[]
